@@ -84,6 +84,7 @@ class Claim:
     disputed_votes: bool = False
     observed_at: str | None = None
     stale: bool = False          # 「未适配」结论早于 App 当前版本发布 → 降权
+    quarantined: bool = False    # 批量标注，已剔除（状态记为 unknown，不计入判定）
 
     def as_dict(self):
         return {k: v for k, v in self.__dict__.items() if v not in (None, "", False)}
@@ -159,12 +160,16 @@ def decide(claims: list[Claim]) -> Verdict:
 HOLDABLE = set(ADAPTED) | {NONE}
 
 
-def apply_hold(proposed: Verdict, prev: dict | None, version_sig: str) -> dict:
+def apply_hold(proposed: Verdict, prev: dict | None, version_sig: str, retracted: bool = False) -> dict:
     """「自上次判定以来没有新版本 → 维持原判定」。
 
     以“当前判定确立时的版本”(status_version) 为准：只有版本变了，状态才允许在 适配/未适配 之间切换；
     从 unknown / disputed 出发、或有官方证据时不受限制（属于首次定性或权威更正）。
+    retracted=True：上一次判定所依赖的证据已被剔除（批量标注），按现有证据重新定性，同样不受限制。
     """
+    if prev is not None and retracted and proposed.status != prev["status"]:
+        return {"status": proposed.status, "held": 0, "proposed": None, "status_version": version_sig,
+                "changed": 1, "prev": prev["status"]}
     if prev is None:
         return {"status": proposed.status, "held": 0, "proposed": None, "status_version": version_sig,
                 "changed": 0, "prev": None}

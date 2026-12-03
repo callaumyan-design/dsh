@@ -38,6 +38,7 @@ def fetch(client, cfg) -> list[SourceItem]:
             ver = sf.get("verification")
             raw = ver.get("status") if ver else "pending"
             ev = f"verification={raw}"
+            detail = bool(ver and (ver.get("testedVersion") or ver.get("note") or ver.get("notes")))
             if ver:
                 if ver.get("testedVersion"):
                     ev += f"，实测版本 {ver['testedVersion']}"
@@ -49,7 +50,9 @@ def fetch(client, cfg) -> list[SourceItem]:
                 evidence=ev, url=f"https://duo.xiaoxinnote.com/{'us/' if cc == 'us' else ''}",
                 observed_at=(ver or {}).get("checkedAt") or cat.get("updatedAt"),
                 extra={"version": sf.get("version"), "chart": sf.get("sources") or [],
-                       "chartCurrent": sf.get("chartCurrent", True), "category": a.get("category")},
+                       "chartCurrent": sf.get("chartCurrent", True), "category": a.get("category"),
+                       # 供批量标注检测用：只有逐条的 checkedAt 才算条目自己的日期；没有实测版本/备注 = 无逐条证据
+                       "item_dated": bool((ver or {}).get("checkedAt")), "detail": detail},
             ))
     return out
 

@@ -50,7 +50,7 @@ tracker/
   adapters/               每个数据源一个 adapter
     apple.py              榜单（网页榜单 Top 200 / RSS 兜底）、Lookup、官方合集
     shipeiduo.py xiaoxinnote.py duotoday.py foldhunt.py duoappcheck.py
-    duoappsupport.py duoregistry.py duodiscover.py iphoneapplicationlist.py
+    duoappsupport.py duoregistry.py duodiscover.py iphoneapplicationlist.py worksonduo.py
 raw/<source>/<date>/      原始响应缓存（运行产物，不入库）
 reports/                  报告（运行产物，不入库）
 ```

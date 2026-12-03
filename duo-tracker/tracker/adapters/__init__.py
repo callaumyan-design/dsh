@@ -5,9 +5,9 @@
     fetch(client, cfg) -> list[SourceItem]
 """
 from . import (duoappcheck, duoappsupport, duodiscover, duoregistry, duotoday, foldhunt,
-               iphoneapplicationlist, shipeiduo, xiaoxinnote)
+               iphoneapplicationlist, shipeiduo, worksonduo, xiaoxinnote)
 
 TRACKERS = {
     m.NAME: m for m in (shipeiduo, xiaoxinnote, duotoday, foldhunt, duoappcheck, duoappsupport,
-                        duoregistry, duodiscover, iphoneapplicationlist)
+                        duoregistry, duodiscover, iphoneapplicationlist, worksonduo)
 }

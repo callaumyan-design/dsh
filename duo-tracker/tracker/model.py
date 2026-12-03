@@ -45,6 +45,9 @@ STATUS_MAP: dict[str, dict[str, str]] = {
     "duodiscover": {"Built for Duo": PERFECT, "Adapted": FULL, "Compatible": NONE},
     # iphoneapplicationlist.com：只收录已就绪的 App
     "iphoneapplicationlist": {"Published update": FULL, "Developer-confirmed": FULL},
+    # worksonduo.com：Built for Duo / Full screen / Partly adapted / Black bars / Not confirmed yet
+    "worksonduo": {"optimized": PERFECT, "fullscreen": FULL, "partial": PARTIAL, "letterboxed": NONE,
+                   "unknown": UNKNOWN},
 }
 
 # 证据权重（综合判定用）。官方合集 > 更新说明明确提及 > 多站一致(累加) > 单站 > 单条投稿
@@ -52,7 +55,7 @@ SOURCE_WEIGHT = {
     "apple_story": 100,
     "release_notes": 60,           # strong_hit；weak_hit 见 WEAK_KEYWORD_WEIGHT
     "shipeiduo": 30, "xiaoxinnote": 30, "duotoday": 30, "foldhunt": 30, "duoappcheck": 30,
-    "duoappsupport": 30, "duoregistry": 30, "duodiscover": 30, "iphoneapplicationlist": 30,
+    "duoappsupport": 30, "duoregistry": 30, "duodiscover": 30, "iphoneapplicationlist": 30, "worksonduo": 30,
     "shipeiduo_submission": 10,
 }
 WEAK_KEYWORD_WEIGHT = 15
@@ -64,13 +67,13 @@ RAW_STATUS_WEIGHT_FACTOR = {
 }
 OFFICIAL_SOURCES = {"apple_story"}
 TRACKER_SOURCES = {"shipeiduo", "xiaoxinnote", "duotoday", "foldhunt", "duoappcheck",
-                   "duoappsupport", "duoregistry", "duodiscover", "iphoneapplicationlist"}
+                   "duoappsupport", "duoregistry", "duodiscover", "iphoneapplicationlist", "worksonduo"}
 SOURCE_LABEL = {
     "apple_story": "苹果官方合集", "release_notes": "更新说明关键词", "shipeiduo": "shipeiduo",
     "shipeiduo_submission": "shipeiduo 网友投稿", "xiaoxinnote": "Duo Tracker (xiaoxinnote)",
     "duotoday": "Duo Today", "foldhunt": "FoldHunt", "duoappcheck": "DuoAppCheck",
     "duoappsupport": "Duo App Support", "duoregistry": "Duo Registry", "duodiscover": "DuoDiscover",
-    "iphoneapplicationlist": "iPhoneApplicationList",
+    "iphoneapplicationlist": "iPhoneApplicationList", "worksonduo": "WorksOnDuo",
 }
 
 

@@ -35,14 +35,24 @@ charts:
   legacy_rss: false          # 旧版 iTunes RSS 被 itunes.apple.com/robots.txt 禁止；需同时在 robots_exceptions 放行
   top_n: 200
 
+quality:
+  # 批量标注剔除：同一来源、同一地区、同一天（条目自己的核实日期）有 ≥ min_items 个条目被标为适配，
+  # 且都没有逐条证据（实测版本/备注）→ 视为批量导入，这些条目不计入判定（记为未知，并在证据里注明）。
+  # 例：xiaoxinnote 美区 2026-11-27 一次标了 93 个“已适配”，没有任何实测版本。
+  bulk_batch_min_items: 30
+
 official:
   story_ids: ["6820639500"]  # 「Great Apps and Games on iPhone Duo」
   story_regions: [us, cn]
 
 sources:                     # 每个第三方站点可单独开关
-  shipeiduo: {enabled: true, max_pages: 30}
+  # shipeiduo / duotoday 的 robots.txt 禁止抓取数据接口（/api/），停用，不绕道抓 HTML。
+  shipeiduo: {enabled: false, max_pages: 30}
   xiaoxinnote: {enabled: true}
-  duotoday: {enabled: true}
+  duotoday: {enabled: false}
+  # worksonduo：robots.txt 明确允许 /api/v1/，CC BY 4.0。adapter 已写好，试跑会让 429 个判定改变，
+  # 主要依据是“商店截图”（无法核实）和构建元数据推断，暂不启用，等确认后再开。
+  worksonduo: {enabled: false}
   foldhunt: {enabled: true}
   duoappcheck: {enabled: true}
   duoappsupport: {enabled: true}

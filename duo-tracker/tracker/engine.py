@@ -115,6 +115,7 @@ class Run:
                                                                    regions=self.regions))
             if items is not None:
                 tracker_items[name] = items
+        self._drop_bulk_batches(tracker_items)
 
         # 3) 官方合集
         story_items = []
@@ -211,6 +212,31 @@ class Run:
         return summary
 
     # ------------------------------------------------------------------ steps
+    def _drop_bulk_batches(self, tracker_items: dict[str, list[SourceItem]]):
+        """同一来源、同一地区、同一核实日期一次标了大量“适配”且都没有逐条证据 → 视为批量导入，不计入判定。
+
+        只看 adapter 标了 item_dated（日期是条目自己的）且 detail=False（没有实测版本/备注）的条目；
+        条目改记为 unknown，证据里注明原因（原始状态保留，日报和明细里仍能看到）。
+        """
+        min_items = int((self.cfg.get("quality") or {}).get("bulk_batch_min_items") or 0)
+        if min_items <= 0:
+            return
+        for name, items in tracker_items.items():
+            groups: dict[tuple, list[SourceItem]] = defaultdict(list)
+            for it in items:
+                if it.status in ADAPTED and it.extra.get("item_dated") and it.extra.get("detail") is False:
+                    groups[(it.region, (it.observed_at or "")[:10])].append(it)
+            for (region, day), batch in sorted(groups.items(), key=lambda kv: (kv[0][0] or "", kv[0][1])):
+                if len(batch) < min_items:
+                    continue
+                for it in batch:
+                    it.status = UNKNOWN
+                    it.extra["quarantined"] = True
+                    it.evidence = (f"[批量标注已剔除：{day} 同日 {len(batch)} 个条目被标为适配，均无实测版本或备注] "
+                                   + it.evidence)[:400]
+                self.notes.append(f"{name}：{region or '-'} 区 {day} 同日批量标注 {len(batch)} 个“适配”且无逐条证据，"
+                                  f"已剔除，不计入判定")
+
     @staticmethod
     def _name_catalogue(tracker_items, chart_entries):
         """名称→id 目录：榜单 + 自带 App Store id 的追踪站条目（iTunes Search 被 robots.txt 禁止，故不用）。"""
@@ -367,7 +393,7 @@ class Run:
                     continue
                 self._seen_claims.add((it.source, aid))
             claim = Claim(it.source, it.status, weight, it.raw_status, it.evidence, it.url, it.votes, disputed_votes,
-                          it.observed_at)
+                          it.observed_at, quarantined=bool(it.extra.get("quarantined")))
             obs[aid].append(claim)
             self._add_obs(aid, it.source, it.key, it.status, it.raw_status, it.evidence, it.url,
                           dbm.dumps(it.votes) if it.votes else None, weight, m.method, it.observed_at or self.date)
@@ -457,12 +483,23 @@ class Run:
             prev = conn.execute("SELECT * FROM verdicts WHERE app_id=? AND run_date<? ORDER BY run_date DESC LIMIT 1",
                                 (aid, self.date)).fetchone()
             sig = self._version_sig(aid)
-            h = apply_hold(v, dict(prev) if prev else None, sig)
+            h = apply_hold(v, dict(prev) if prev else None, sig, retracted=self._retracted(prev, claims))
             conn.execute(
                 "INSERT INTO verdicts (run_date,app_id,status,confidence,score,prev_status,changed,held,proposed_status,"
                 "status_version,current_version,claims_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                 (self.date, aid, h["status"], ("held" if h["held"] else v.confidence), v.score, h["prev"], h["changed"],
                  h["held"], h["proposed"], h["status_version"], sig, self._claim_set(v, claims)))
+
+    def _retracted(self, prev, claims) -> bool:
+        """上一次判定依赖的“适配”证据今天被批量剔除了 → 允许改判（不受维持规则限制）。"""
+        dropped = {c.source for c in claims if c.quarantined}
+        if prev is None or not dropped:
+            return False
+        try:
+            body = dbm.load_claims(self.conn, prev)
+        except Exception:  # noqa: BLE001
+            return False
+        return any(c.get("source") in dropped and c.get("status") in ADAPTED for c in body.get("claims", []))
 
     def _claim_set(self, v, claims) -> str:
         body = dbm.dumps({"reason": v.reason, "proposed": v.status, "claims": [c.as_dict() for c in claims]})

@@ -79,17 +79,18 @@ User-Agent `Mozilla/5.0 (compatible; DuoTracker/1.0)`（不含任何个人信息
 
 | 站点 | 接入 | 数据入口 | 分页 | App Store id | 时间字段 | 地区 |
 |---|---|---|---|---|---|---|
-| shipeiduo.com | ⚠️ 已实现，默认不请求 | `/api/v1/apps`、`/api/v1/submissions` | `page`/`limit=50`，`hasMore` | `storeId`（已收录 App 有，投稿没有） | `adaptedAt`、`createdAt` | cn 为主 |
+| shipeiduo.com | ⛔ 已停用（robots 禁止 /api/） | `/api/v1/apps`、`/api/v1/submissions` | `page`/`limit=50`，`hasMore` | `storeId`（已收录 App 有，投稿没有） | `adaptedAt`、`createdAt` | cn 为主 |
 | duo.xiaoxinnote.com | ✅ | 首页 `<script id="catalogue-urls">` → `/data/catalogue.<cc>.<hash>.json` | 无（整份 JSON） | 有 | `verification.checkedAt`、目录 `updatedAt` | cn（Top 200）+ us |
-| www.duotoday.com | ✅ | `GET /api/feed`（返回全部事件） | 无 | `appId` | `eventDate` | us |
+| www.duotoday.com | ⛔ 2026-12 停用（2026-11-20 起 robots 禁止 /api/） | `GET /api/feed`（返回全部事件） | 无 | `appId` | `eventDate` | us |
 | foldhunt.com | ✅ | `/iphone-duo/compatibility/` 单页 HTML 表格 | 无（1151 行都在一页） | 部分（来源列是 App Store 链接时才有） | `<time datetime>`（Checked） | 无（按链接推断） |
 | duoappcheck.com | ✅ | 首页内联 RSC 流里的 `initialCatalog` | 无 | 多数有（`appStoreUrl`） | `checkedAt`/`sourceDate` | 按链接推断 |
 | duoappsupport.com | ✅ | 首页内联脚本 `var NAMES` / `var STATUS` | 无 | 无 → 名称匹配 | 无 | us |
 | duoregistry.com | ✅ | `/duo-support` SSR HTML（按标签分节） | 无 | 无 → 名称匹配 | `<time datetime>` | us |
 | duodiscover.com | ✅ | `/apps` SSR HTML（`a.row` 卡片） | 无 | 无 → 名称匹配 | 无 | us |
 | iphoneapplicationlist.com | ✅ | `/iphone-duo-apps/?duo_download=csv`（站点自带的 CSV 下载） | 无 | 有 | `checked`、`updated` | us |
+| worksonduo.com | ⏸ 已实现，暂未启用 | `GET /api/v1/apps.json`（robots 明确 Allow） | 无（整份 JSON） | 有（`id`、`appStoreUrl`） | `lastChecked`、evidence `date` | cn + us |
 
-### shipeiduo.com（适配Duo）
+### shipeiduo.com（适配Duo）⛔ 已停用（`sources.shipeiduo.enabled: false`）
 - 纯 SPA（首页只有 4.7 KB 外壳），数据**只**在 `/api/v1` 下。接口字段与任务说明一致。
 - **robots.txt：`Disallow: /api/`。** 默认配置严格遵守，这个来源每天记为“robots 禁止”并跳过，其它来源不受影响。
   确认可以使用后（例如取得站长许可），在 `config.yaml` 里加上 `robots_exceptions: {shipeiduo.com: ["/api/v1/"]}`
@@ -106,8 +107,10 @@ User-Agent `Mozilla/5.0 (compatible; DuoTracker/1.0)`（不含任何个人信息
 - 映射：`adapted→full`，`partial→partial`，`unsupported→none`，`inProgress→unknown`，没有 verification（待核实）→ `unknown`。
 - robots.txt：全部允许。
 
-### www.duotoday.com
-- SvelteKit。robots.txt 不存在（返回 404 页面）= 全部允许。前端分页用的就是 `GET /api/feed`，它一次返回全部事件
+### www.duotoday.com ⛔ 已停用
+- **2026-11-20 起 robots.txt 加了 `Disallow: /api/`（以及 `/c`）**，数据接口 `/api/feed` 不能再抓，12 月起在配置里停用。
+  首页 HTML 仍允许，但只有最新约 30 条事件（全站 15000+ 条），翻页要走被禁止的接口——不绕道抓 HTML。
+- 以下为停用前的接入记录。SvelteKit。robots.txt 不存在（返回 404 页面）= 全部允许。前端分页用的就是 `GET /api/feed`，它一次返回全部事件
   （1037 条、882 个 App）。只收录“已支持”的 App，**没被收录 ≠ 未适配**，所以没有 `none`。
 - 映射：`tier=made_for→perfect`，`tier=optimized→full`。同一 App 有多条事件时取级别更高、时间更新的那条。`confidence=low` 权重减半。
   `evidenceType` 有 release_notes / apple / press / reader 几种，会写进证据文本。
@@ -148,6 +151,24 @@ User-Agent `Mozilla/5.0 (compatible; DuoTracker/1.0)`（不含任何个人信息
   evidence_type, evidence, evidence_label, source_url, url, checked）。robots.txt 全部允许。
 - 只收录已就绪的 App。映射：`Published update→full`；`Developer-confirmed→full`，**权重 ×0.5**。
 
+
+### worksonduo.com（WorksOnDuo）⏸ 已实现，暂未启用
+- 2026-12-04 调研。robots.txt：`Allow: /`、**`Allow: /api/v1/`**、`Disallow: /api/submit`。公开 `/api/v1/apps.json`，
+  **CC BY 4.0**（需署名并链接 worksonduo.com）。一次请求 1263 条，cn 269 + us 994，每条都有 App Store id。
+- 字段：`status`（optimized / fullscreen / partial / letterboxed / unknown）、`confidence`（apple / developer / build / verified / none）、
+  `evidence[]`（press / app_store_screenshots / build_metadata / apple_showcase / release_notes / staff_test，带链接和日期）、`lastChecked`。
+- 映射：`optimized`（Built for Duo）→`perfect`，`fullscreen`→`full`，`partial`→`partial`，`letterboxed`（黑边）→`none`，`unknown`→`unknown`。
+  `confidence=build`（按构建 SDK 推断，没人看过实际运行）权重 ×0.5。
+- **为什么暂不启用**：试跑时它一个来源就让 429 个判定改变（已适配 235 → 400，美区免费游戏 3.5% → 32.5%）。
+  新增的“适配”主要依据两类：`app_store_screenshots`（开发者在商店放了 Duo 截图——抽查 YouTube 美区产品页，没有任何 Duo 截图或字段，无法核实）
+  和 `build_metadata`（SDK 推断）。另有 333 条 `letterboxed`（多为构建推断）会把大量“未知”判成“未适配”。确认可信后在 `config.yaml` 设 `enabled: true`。
+
+### 调研过、未接入的站点（2026-12-04）
+- **fitsduo.com**：robots 禁止 `/api/`，`/data/apps.json` 允许，3144 条；但**没有 App Store id**（只有名称和图标），
+  状态里有含义不清的 `should-fit`（775 条），名称匹配风险大，未接入。
+- **v-ss.me/iphone/duo-apps/**：允许抓取（禁止 `/api/`）。数据来自 App Store 更新说明（“324 个 App 声明支持”），
+  与本工具自己的更新说明关键词扫描重复，未接入。
+- MacRumors 论坛帖：人工维护，不是结构化数据，未接入。
 ---
 
 ## 综合判定规则（`tracker/verdict.py`）
@@ -161,7 +182,13 @@ User-Agent `Mozilla/5.0 (compatible; DuoTracker/1.0)`（不含任何个人信息
    只有投稿且投稿之间互相矛盾，或者投稿净票都 ≤ 0 → `disputed`。
 6. 其余情况：权重高的一方胜出。已适配内部按权重选级别，权重相同时取更保守的级别。
    置信度：official > release_notes（强关键词）> multi_source（≥2 个站）> single_source > submission。
-7. **维持规则**：每条判定都记录“当前状态确立时的版本”（`status_version`）。如果此后 App 没有新版本，
+7. **批量标注剔除**（`config.yaml` 的 `quality.bulk_batch_min_items`，默认 30）：同一来源、同一地区、同一天（条目自己的核实日期）
+   有 ≥ 30 个条目被标为适配，且都没有逐条证据（实测版本/备注）→ 视为批量导入，这些条目记为 unknown、不计入判定，证据里注明原因，
+   运行摘要里记一条说明。目前只有 xiaoxinnote 提供“是否有逐条证据”，所以只对它生效。已命中：美区 2026-11-27 的 93 条、
+   国区 2026-10-23 的 34 条（后者涉及的 App 都另有来源佐证或不在跟踪名单，不影响判定）。
+   之前判定依赖的“适配”证据被剔除时，按现有证据重新定性，不受下面的维持规则限制。
+   2026-11-28 … 12-03 的历史判定已按这条规则重算（只改 verdicts，证据取自当天的 claim set）。
+8. **维持规则**：每条判定都记录“当前状态确立时的版本”（`status_version`）。如果此后 App 没有新版本，
    状态就不能在 适配 ↔ 未适配 之间切换，记为“维持”（held），并在日报里列出新证据的说法。例外：从 unknown 或 disputed
    出发（首次定性）、有官方证据、已适配内部的级别调整。来源当天抓取失败导致没有证据时，也不会冲掉已有结论。
 

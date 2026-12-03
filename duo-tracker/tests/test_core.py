@@ -145,5 +145,47 @@ class ModelTest(unittest.TestCase):
         self.assertEqual(map_status("duoappcheck", "unknown"), "unknown")
 
 
+class RetractTest(unittest.TestCase):
+    def test_retracted_evidence_bypasses_hold(self):
+        prev = {"status": "full", "status_version": "us:1.0"}
+        held = apply_hold(decide([]), prev, "us:1.0")
+        self.assertEqual(held["status"], "full")  # 平时：证据缺失不冲掉结论
+        h = apply_hold(decide([]), prev, "us:1.0", retracted=True)
+        self.assertEqual((h["status"], h["changed"]), ("unknown", 1))
+
+
+class BulkBatchTest(unittest.TestCase):
+    def _items(self, n, day="2026-11-27", detail=False):
+        return [SourceItem("xiaoxinnote", f"us:{i}", f"App{i}", "adapted", "full", region="us", store_id=str(i),
+                           observed_at=day, extra={"item_dated": True, "detail": detail}) for i in range(n)]
+
+    def _run(self, items):
+        import types
+        from tracker.engine import Run
+        fake = types.SimpleNamespace(cfg={"quality": {"bulk_batch_min_items": 30}}, notes=[])
+        Run._drop_bulk_batches(fake, {"xiaoxinnote": items})
+        return fake.notes
+
+    def test_large_bare_batch_dropped(self):
+        items = self._items(40)
+        notes = self._run(items)
+        self.assertTrue(all(i.status == "unknown" and i.extra.get("quarantined") for i in items))
+        self.assertEqual(len(notes), 1)
+
+    def test_small_or_detailed_batch_kept(self):
+        small, detailed = self._items(10), self._items(40, detail=True)
+        self._run(small + detailed)
+        self.assertTrue(all(i.status == "full" for i in small + detailed))
+
+
+class WorksOnDuoTest(unittest.TestCase):
+    def test_mapping_and_robots(self):
+        self.assertEqual(map_status("worksonduo", "optimized"), "perfect")
+        self.assertEqual(map_status("worksonduo", "letterboxed"), "none")
+        r = Robots("User-Agent: *\nAllow: /\nAllow: /api/v1/\nAllow: /api/badge/\nDisallow: /api/submit\n")
+        self.assertTrue(r.allowed("/api/v1/apps.json"))
+        self.assertFalse(r.allowed("/api/submit"))
+
+
 if __name__ == "__main__":
     unittest.main()
