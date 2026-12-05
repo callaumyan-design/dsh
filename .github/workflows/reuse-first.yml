@@ -1,0 +1,38 @@
+name: 先找轮子
+
+# 只跑测试：这是给 AI 用的技能包，不发布到网站。
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'reuse-first/**'
+      - '.github/workflows/reuse-first.yml'
+  pull_request:
+    paths:
+      - 'reuse-first/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: reuse-first
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - name: 安装脚本能重复运行、卸载后还原
+        run: |
+          H=$(mktemp -d); mkdir -p "$H/.claude" "$H/.codex"
+          printf '# 原有规则\n' > "$H/.codex/AGENTS.md"
+          HOME=$H bash install.sh && HOME=$H bash install.sh
+          test "$(grep -c 'reuse-first:start' "$H/.codex/AGENTS.md")" = 1
+          test -f "$H/.claude/skills/reuse-first/SKILL.md"
+          HOME=$H bash install.sh --uninstall
+          test "$(cat "$H/.codex/AGENTS.md")" = '# 原有规则'
