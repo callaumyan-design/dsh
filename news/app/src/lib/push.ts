@@ -1,5 +1,6 @@
 import { api } from './api';
 import { useStore } from './store';
+import type { Channel } from './topics';
 
 export type PushStatus = 'unsupported' | 'needs-install' | 'denied' | 'off' | 'on';
 
@@ -22,12 +23,17 @@ function keyToBytes(base64url: string) {
 }
 
 export async function enablePush() {
+  await subscribeWith(useStore.getState().pushChannels);
+}
+
+/** 订阅（或更新订阅的版块）：同一个设备再订阅一次，服务器按地址覆盖 */
+export async function subscribeWith(channels: Channel[]) {
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') throw new Error('没有获得通知权限');
   const reg = await navigator.serviceWorker.ready;
   const { key } = await api.pushKey();
   const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyToBytes(key) });
-  await api.pushSubscribe(sub.toJSON(), useStore.getState().token);
+  await api.pushSubscribe(sub.toJSON(), useStore.getState().token, channels);
 }
 
 export async function disablePush() {

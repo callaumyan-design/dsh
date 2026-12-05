@@ -1,22 +1,27 @@
-# 科技晨读
+# 晨读
 
-每天早上一份数码圈、科技圈的大事。AI 从十几家中英文科技媒体过去一天的报道里挑出大事，合并重复报道，写中文标题和摘要；另有“每日信息差”（大多数人想不到、容易错过的信息）、Product Hunt 今日新品和 GitHub 热榜。
+每天早上一份要闻，分两个版块：
 
-可以安装到手机和电脑桌面，离线可读；用通行密钥（面容 / 指纹）登录后，收藏、已读和关注的分类在设备之间同步；可以开启每日推送。
+- **科技**：数码圈、科技圈的大事。来自十几家中英文科技媒体，另有 Product Hunt 今日新品和 GitHub 热榜。
+- **世界**：国际政治、经济、市场、冲突与安全、能源与气候、社会大事。来自十几家立场不同的中英文国际媒体。
+
+AI 从过去一天的报道里挑出大事，合并重复报道，写中文标题和摘要；每个版块还有“每日信息差”（大多数人想不到、容易错过的信息）。世界版块的提示词要求保持中立：只陈述事实、各方说法注明是谁说的、说法不一致时都写上、不加评论，也不写投资建议。
+
+可以安装到手机和电脑桌面，离线可读；用通行密钥（面容 / 指纹）登录后，收藏、已读和每个版块关注的门类在设备之间同步；可以开启每日推送，并选择要哪些版块的提醒。
 
 ```
 news/
-  app/       网页应用（PWA），发布在 https://news.callaum.com/（Cloudflare Worker）
+  app/       网页应用（PWA），发布在 https://news.callaum.com/（Cloudflare Worker）；科技版块在 #/，世界版块在 #/world
   server/    后端（Azure Functions）：每日抓取与 AI 摘要、登录、同步、推送
 ```
 
 ## 每天发生什么
 
-1. **06:47（北京时间）** 定时任务抓取所有来源（`server/src/lib/sources/config.js`）。单个来源失败不影响其他来源。
-2. **AI 选题**：把过去 36 小时的报道（最多 250 条）交给 AI，选出最多 30 件大事，合并报道同一件事的多条新闻，分到 7 个分类，按 1–5 分打重要程度。
-3. **AI 摘要**：每件事写中文标题和 2–3 句摘要；新品和 GitHub 仓库各写一句话定位和简介。
-4. **每日信息差**：AI 再看一遍当天全部资料（不只是入选的大事，最多 200 条新闻加新品和 GitHub 仓库），找出 4–8 条大多数人想不到、容易错过但有用的信息：机会、工具、政策、影响、避坑、冷知识。每条都必须注明出自哪几条资料，没有出处的丢掉；提示词要求不写资料里没有的数字，不写投资建议和未证实的传闻（`server/src/lib/insights.js`）。
-5. 保存这一期，给开启了推送的设备发通知。
+1. **06:47（北京时间）** 定时任务给每个版块各放一个任务进队列，各自抓取这个版块的来源（`server/src/lib/sources/config.js`，`channel` 字段区分版块）。每个版块单独运行、各有 10 分钟时限；单个来源失败不影响其他来源。
+2. **AI 选题**：把过去 36 小时的报道（科技最多 250 条，世界最多 300 条）交给 AI，选出最多 30 件大事，合并报道同一件事的多条新闻，分到这个版块的 7 个门类，按 1–5 分打重要程度。
+3. **AI 摘要**：每件事写中文标题和 2–3 句摘要；科技版块的新品和 GitHub 仓库各写一句话定位和简介。
+4. **每日信息差**：AI 再看一遍当天全部资料（不只是入选的大事，最多 200 条新闻加新品和 GitHub 仓库），找出 4–8 条大多数人想不到、容易错过但有用的信息。科技版块分机会、工具、政策、影响、避坑、冷知识；世界版块分政策、影响、数据、背景、避坑、冷知识，侧重会影响普通人生活、工作和钱包的变化。每条都必须注明出自哪几条资料，没有出处的丢掉；提示词要求不写资料里没有的数字，不写投资建议和未证实的传闻（`server/src/lib/insights.js`）。
+5. 保存这一期，给开启了推送、选了这个版块的设备发通知。
 
 AI 任何一步失败，这一期照常出，显示各媒体的原标题，失败原因记在这一期的 `aiErrors` 里。
 
@@ -67,7 +72,7 @@ AI_PROVIDER=openai  AI_BASE_URL=http://localhost:11434/v1  AI_MODEL=qwen2.5:14b
 | `RP_ID` | 通行密钥绑定的域名，即网页所在域名，如 `callaumyan-design.github.io` |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | 推送通知的密钥对（`npx web-push generate-vapid-keys` 生成） |
 
-手动生成一期：`POST /api/jobs/run-edition?code=<函数密钥>`。函数密钥在 Azure 门户 → 函数应用 `dsh-news` → 应用密钥，或运行 `az functionapp keys list -g dsh-news -n dsh-news --query functionKeys.default -o tsv`。
+手动生成：`POST /api/jobs/run-edition?code=<函数密钥>`，默认两个版块都生成，加 `&channel=tech` 或 `&channel=world` 只生成一个。函数密钥在 Azure 门户 → 函数应用 `dsh-news` → 应用密钥，或运行 `az functionapp keys list -g dsh-news -n dsh-news --query functionKeys.default -o tsv`。
 
 > 通行密钥绑定在网页所在的域名上。以后把网页换到别的域名，已有的通行密钥会失效，需要重新注册。
 
@@ -92,7 +97,7 @@ VITE_API_BASE=https://<应用名>.azurewebsites.net/api/v1
 
 ## 接口一览
 
-以下路径都在 `/api/v1` 下。
+以下路径都在 `/api/v1` 下。每期相关的接口是科技版块的；世界版块在前面加 `/world`，如 `/world/editions/latest`。
 
 公开：`GET /editions/latest`、`GET /editions`、`GET /editions/{日期}`、`GET /push/key`、`POST /push/subscribe`、`POST /push/unsubscribe`
 登录：`POST /auth/register/options|verify`、`POST /auth/login/options|verify`、`POST /auth/logout`

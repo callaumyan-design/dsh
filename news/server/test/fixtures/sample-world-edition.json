@@ -1,0 +1,231 @@
+{
+  "channel": "world",
+  "date": "2026-11-21",
+  "generatedAt": "2026-11-20T22:53:00.000Z",
+  "ai": {
+    "provider": "sample",
+    "model": "示例数据"
+  },
+  "headline": "示例数据：世界版块的一句话今日总览",
+  "stories": [
+    {
+      "id": "w01",
+      "title": "示例：某国央行宣布降息 25 个基点",
+      "summary": "这是一条示例要闻，用来展示世界版块的版式。正式上线后，这里是 AI 根据多家媒体报道写的 2 到 3 句中文摘要，各方说法会注明出处。",
+      "category": "经济",
+      "importance": 5,
+      "image": null,
+      "publishedAt": "2026-11-20T19:47:00.000Z",
+      "sources": [
+        {
+          "name": "BBC 商业",
+          "url": "https://example.com/w01/0",
+          "title": "（示例）示例：某国央行宣布降息 25 个基点",
+          "lang": "en",
+          "publishedAt": null
+        },
+        {
+          "name": "CNBC 经济",
+          "url": "https://example.com/w01/1",
+          "title": "（示例）示例：某国央行宣布降息 25 个基点",
+          "lang": "en",
+          "publishedAt": null
+        },
+        {
+          "name": "中国新闻网",
+          "url": "https://example.com/w01/2",
+          "title": "（示例）示例：某国央行宣布降息 25 个基点",
+          "lang": "zh",
+          "publishedAt": null
+        }
+      ]
+    },
+    {
+      "id": "w02",
+      "title": "示例：两国领导人举行会晤并发表联合声明",
+      "summary": "示例摘要。多家媒体报道同一件事时会合并成一条。",
+      "category": "国际",
+      "importance": 5,
+      "image": null,
+      "publishedAt": "2026-11-20T17:47:00.000Z",
+      "sources": [
+        {
+          "name": "纽约时报",
+          "url": "https://example.com/w02/0",
+          "title": "（示例）示例：两国领导人举行会晤并发表联合声明",
+          "lang": "en",
+          "publishedAt": null
+        },
+        {
+          "name": "法广中文",
+          "url": "https://example.com/w02/1",
+          "title": "（示例）示例：两国领导人举行会晤并发表联合声明",
+          "lang": "zh",
+          "publishedAt": null
+        }
+      ]
+    },
+    {
+      "id": "w03",
+      "title": "示例：亚洲股市普遍下跌，避险资产走强",
+      "summary": "示例摘要，展示“市场”门类。",
+      "category": "市场",
+      "importance": 4,
+      "image": null,
+      "publishedAt": "2026-11-20T15:47:00.000Z",
+      "sources": [
+        {
+          "name": "金融时报",
+          "url": "https://example.com/w03/0",
+          "title": "（示例）示例：亚洲股市普遍下跌，避险资产走强",
+          "lang": "en",
+          "publishedAt": null
+        }
+      ]
+    },
+    {
+      "id": "w04",
+      "title": "示例：某地区冲突双方同意临时停火",
+      "summary": "示例摘要，展示“冲突与安全”门类，说法会注明来自哪一方。",
+      "category": "冲突与安全",
+      "importance": 4,
+      "image": null,
+      "publishedAt": "2026-11-20T13:47:00.000Z",
+      "sources": [
+        {
+          "name": "半岛电视台",
+          "url": "https://example.com/w04/0",
+          "title": "（示例）示例：某地区冲突双方同意临时停火",
+          "lang": "en",
+          "publishedAt": null
+        },
+        {
+          "name": "德国之声",
+          "url": "https://example.com/w04/1",
+          "title": "（示例）示例：某地区冲突双方同意临时停火",
+          "lang": "en",
+          "publishedAt": null
+        }
+      ]
+    },
+    {
+      "id": "w05",
+      "title": "示例：国内发布新一轮促消费政策",
+      "summary": "示例摘要，展示“中国”门类。",
+      "category": "中国",
+      "importance": 3,
+      "image": null,
+      "publishedAt": "2026-11-20T11:47:00.000Z",
+      "sources": [
+        {
+          "name": "南华早报",
+          "url": "https://example.com/w05/0",
+          "title": "（示例）示例：国内发布新一轮促消费政策",
+          "lang": "en",
+          "publishedAt": null
+        },
+        {
+          "name": "中国新闻网",
+          "url": "https://example.com/w05/1",
+          "title": "（示例）示例：国内发布新一轮促消费政策",
+          "lang": "zh",
+          "publishedAt": null
+        }
+      ]
+    },
+    {
+      "id": "w06",
+      "title": "示例：强台风登陆沿海，多地停课停航",
+      "summary": "示例摘要，展示“能源与气候”门类。",
+      "category": "能源与气候",
+      "importance": 3,
+      "image": null,
+      "publishedAt": "2026-11-20T09:47:00.000Z",
+      "sources": [
+        {
+          "name": "BBC",
+          "url": "https://example.com/w06/0",
+          "title": "（示例）示例：强台风登陆沿海，多地停课停航",
+          "lang": "en",
+          "publishedAt": null
+        }
+      ]
+    },
+    {
+      "id": "w07",
+      "title": "示例：多国调整留学签证政策",
+      "summary": "示例摘要，展示“社会”门类。",
+      "category": "社会",
+      "importance": 3,
+      "image": null,
+      "publishedAt": "2026-11-20T07:47:00.000Z",
+      "sources": [
+        {
+          "name": "BBC 中文",
+          "url": "https://example.com/w07/0",
+          "title": "（示例）示例：多国调整留学签证政策",
+          "lang": "zh",
+          "publishedAt": null
+        }
+      ]
+    }
+  ],
+  "products": [],
+  "github": [],
+  "insights": [
+    {
+      "id": "in-wsample001",
+      "title": "示例：降息后外币存款利率可能跟着下调",
+      "detail": "这是一条示例信息差。正式上线后，这里先说事实，再说为什么多数人会错过，最后说和读者有什么关系。",
+      "audience": "有外币存款的家庭",
+      "kind": "影响",
+      "sources": [
+        {
+          "name": "BBC 商业",
+          "url": "https://example.com/w01/0",
+          "title": "（示例）示例：某国央行宣布降息 25 个基点",
+          "lang": "en"
+        }
+      ]
+    },
+    {
+      "id": "in-wsample002",
+      "title": "示例：新签证规定下月生效，申请材料有变化",
+      "detail": "示例内容：哪些人受影响、从哪天开始、要准备什么。",
+      "audience": "准备出国留学的学生",
+      "kind": "政策",
+      "sources": [
+        {
+          "name": "BBC 中文",
+          "url": "https://example.com/w07/0",
+          "title": "（示例）示例：多国调整留学签证政策",
+          "lang": "zh"
+        }
+      ]
+    },
+    {
+      "id": "in-wsample003",
+      "title": "示例：一个被多数报道略过的关键数据",
+      "detail": "示例内容：这个数字是多少、说明了什么。",
+      "audience": "关心经济走势的人",
+      "kind": "数据",
+      "sources": [
+        {
+          "name": "金融时报",
+          "url": "https://example.com/w03/0",
+          "title": "（示例）示例：亚洲股市普遍下跌，避险资产走强",
+          "lang": "en"
+        }
+      ]
+    }
+  ],
+  "sourceStatus": [
+    {
+      "id": "x",
+      "name": "x",
+      "ok": true,
+      "count": 1
+    }
+  ],
+  "aiErrors": []
+}

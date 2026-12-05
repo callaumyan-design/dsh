@@ -4,9 +4,9 @@ import { insightToBookmark, useStore } from '../lib/store';
 import { sync } from '../lib/sync';
 import type { Brief, Edition, Insight, Story } from '../lib/types';
 import { formatDay, timeAgo } from '../lib/format';
-import { CATEGORIES, categoryOf, filterStories, follows, INSIGHT_KIND_CLASS, SECTIONS, TOPIC_CLASS } from '../lib/topics';
+import { CHANNEL_CONFIG, categoryOf, filterStories, follows, INSIGHT_KIND_CLASS, type Channel, type ChannelConfig } from '../lib/topics';
 
-export function useEdition(date: string | null) {
+export function useEdition(date: string | null, channel: Channel = 'tech') {
   const [edition, setEdition] = useState<Edition | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -14,33 +14,34 @@ export function useEdition(date: string | null) {
     let alive = true;
     setLoading(true);
     setError(null);
-    (date ? api.edition(date) : api.latest())
+    (date ? api.edition(date, channel) : api.latest(channel))
       .then((e) => alive && setEdition(e))
       .catch((e: ApiError) => alive && setError(e.status === 404 ? (date ? `没有 ${date} 这一期` : '第一期还没出来，明天早上再来看看') : e.message))
       .finally(() => alive && setLoading(false));
     return () => {
       alive = false;
     };
-  }, [date]);
+  }, [date, channel]);
   return { edition, error, loading };
 }
 
-export function EditionView({ date }: { date: string | null }) {
-  const { edition, error, loading } = useEdition(date);
-  const followed = useStore((st) => st.categories);
+export function EditionView({ date, channel = 'tech' }: { date: string | null; channel?: Channel }) {
+  const cfg = CHANNEL_CONFIG[channel];
+  const { edition, error, loading } = useEdition(date, channel);
+  const followed = useStore((st) => (channel === 'world' ? st.worldTopics : st.categories));
   const [active, setActive] = useState<string | null>(null);
 
-  const { visible, counts, hidden, total } = useMemo(() => filterStories(edition?.stories ?? [], followed, active), [edition, followed, active]);
+  const { visible, counts, hidden, total } = useMemo(() => filterStories(edition?.stories ?? [], followed, active, cfg), [edition, followed, active, cfg]);
 
   if (loading && !edition) return <div className="state">正在加载…</div>;
   if (error && !edition) return <div className="state">{error}</div>;
   if (!edition) return null;
 
   const insights = edition.insights ?? [];
-  const showInsights = insights.length > 0 && follows(followed, '每日信息差');
-  const showProducts = edition.products.length > 0 && follows(followed, '今日新品');
-  const showGithub = edition.github.length > 0 && follows(followed, 'GitHub 热榜');
-  const isSection = (SECTIONS as readonly string[]).includes(active ?? '');
+  const showInsights = insights.length > 0 && cfg.sections.includes('每日信息差') && follows(followed, '每日信息差');
+  const showProducts = edition.products.length > 0 && cfg.sections.includes('今日新品') && follows(followed, '今日新品');
+  const showGithub = edition.github.length > 0 && cfg.sections.includes('GitHub 热榜') && follows(followed, 'GitHub 热榜');
+  const isSection = cfg.sections.includes(active ?? '');
   const showStories = !isSection;
   const sectionChips = [
     showInsights && ['每日信息差', insights.length],
@@ -52,9 +53,11 @@ export function EditionView({ date }: { date: string | null }) {
     <article className="edition">
       <header className="masthead">
         <p className="dateline">{formatDay(edition.date)}</p>
-        <h1 className="headline">{edition.headline ?? '今日科技要闻'}</h1>
+        <h1 className="headline">{edition.headline ?? cfg.todayTitle}</h1>
         <p className="tally">
-          {edition.stories.length} 条新闻{insights.length > 0 && ` · ${insights.length} 条信息差`} · {edition.products.length} 个新品 · {edition.github.length} 个热门仓库
+          {edition.stories.length} {cfg.storyUnit}
+          {insights.length > 0 && ` · ${insights.length} 条信息差`}
+          {channel === 'tech' && ` · ${edition.products.length} 个新品 · ${edition.github.length} 个热门仓库`}
         </p>
       </header>
 
@@ -63,12 +66,12 @@ export function EditionView({ date }: { date: string | null }) {
           全部<span className="n">{total}</span>
         </button>
         {/* 关注的门类全部列出来；当天没有新闻的显示 0、不能点，这样一眼能看到所有门类 */}
-        {CATEGORIES.filter((c) => follows(followed, c)).map((c) => {
+        {cfg.categories.filter((c) => follows(followed, c)).map((c) => {
           const n = counts.get(c) ?? 0;
           return (
             <button
               key={c}
-              className={`chip ${TOPIC_CLASS[c] ?? ''}${active === c ? ' on' : ''}${n ? '' : ' empty'}`}
+              className={`chip ${cfg.topicClass[c] ?? ''}${active === c ? ' on' : ''}${n ? '' : ' empty'}`}
               onClick={() => setActive(active === c ? null : c)}
               aria-pressed={active === c}
               disabled={!n}
@@ -93,7 +96,7 @@ export function EditionView({ date }: { date: string | null }) {
       {showStories && (
         <ol className="stories">
           {visible.map((s) => (
-            <StoryCard key={s.id} story={s} date={edition.date} />
+            <StoryCard key={s.id} story={s} date={edition.date} cfg={cfg} />
           ))}
         </ol>
       )}
@@ -188,7 +191,7 @@ function InsightItem({ item, date }: { item: Insight; date: string }) {
   );
 }
 
-function StoryCard({ story, date }: { story: Story; date: string }) {
+function StoryCard({ story, date, cfg }: { story: Story; date: string; cfg: ChannelConfig }) {
   const [open, setOpen] = useState(false);
   const read = useStore((s) => s.read.includes(story.id));
   const saved = useStore((s) => s.bookmarks.some((b) => b.id === story.id));
@@ -210,7 +213,7 @@ function StoryCard({ story, date }: { story: Story; date: string }) {
     <li className={`story${read ? ' read' : ''}`}>
       <div className="story-main">
         <div className="story-tags">
-          <span className={`tag ${TOPIC_CLASS[categoryOf(story)] ?? ''}`}>{categoryOf(story)}</span>
+          <span className={`tag ${cfg.topicClass[categoryOf(story, cfg)] ?? ''}`}>{categoryOf(story, cfg)}</span>
           {(story.importance ?? 0) >= 4 && <span className="tag hot">要闻</span>}
         </div>
         <h2 className="story-title">

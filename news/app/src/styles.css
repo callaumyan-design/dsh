@@ -1,4 +1,4 @@
-/* 科技晨读
+/* 晨读（科技 / 世界两个版块）
    单栏阅读布局：手机上导航在底部，宽屏时移到顶部。
    颜色：偏绿的冷灰底 + 深青主色，晨光黄只用在“要闻”和今日 star 数上；七个分类各有一个低饱和色。 */
 :root {
@@ -76,6 +76,11 @@ button { font: inherit; color: inherit; }
   border-bottom: 1px solid var(--line);
   height: calc(3.25rem + env(safe-area-inset-top, 0px));
 }
+.topbar-left { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+/* 版块切换：两个选项的分段按钮 */
+.channels { display: inline-flex; padding: 2px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); }
+.channel { padding: 0.15rem 0.8rem; border-radius: 999px; text-decoration: none; color: var(--muted); font-weight: 500; font-size: 0.9rem; white-space: nowrap; }
+.channel.on { background: var(--ink); color: var(--bg); }
 .brand { font-family: var(--font-display); font-weight: 900; font-size: 1.2rem; color: var(--ink); text-decoration: none; letter-spacing: 0.06em; }
 .tabs { display: flex; gap: 0.25rem; }
 .tab { position: relative; padding: 0.35rem 0.8rem; border-radius: 999px; color: var(--muted); text-decoration: none; font-weight: 500; }
@@ -172,6 +177,7 @@ button { font: inherit; color: inherit; }
 }
 .k-chance { --k: var(--c-dev); } .k-tool { --k: var(--c-gadget); } .k-policy { --k: var(--c-ai); }
 .k-impact { --k: var(--c-web); } .k-warn { --k: var(--error); } .k-trivia { --k: var(--sun); }
+.k-data { --k: var(--c-chip); } .k-context { --k: var(--c-biz); }
 .insight-title { margin: 0; font-size: 1.05rem; font-weight: 650; line-height: 1.45; text-wrap: pretty; }
 .insight-detail { margin: 0; font-size: 0.92rem; opacity: 0.88; }
 .insight-meta { margin: 0; display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; font-size: 0.8125rem; color: var(--muted); }
@@ -225,6 +231,8 @@ button { font: inherit; color: inherit; }
 .btn:disabled { opacity: 0.55; cursor: default; }
 .input { flex: 1 1 10rem; min-width: 0; padding: 0.5rem 0.75rem; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; }
 .msg { font-size: 0.875rem; }
+.check { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; color: var(--ink); cursor: pointer; }
+.check input { width: 1rem; height: 1rem; accent-color: var(--accent); margin: 0; }
 
 /* 关注的门类 */
 .topic-group { display: grid; gap: 0.4rem; }
