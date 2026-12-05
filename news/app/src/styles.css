@@ -159,6 +159,26 @@ button { font: inherit; color: inherit; }
 .action:hover { color: var(--ink); border-color: var(--muted); }
 .action.on { color: var(--accent); border-color: var(--accent); }
 
+/* 每日信息差：当天最容易被错过的几条，单独垫一块底 */
+.insights { margin: 0.25rem 0 1.5rem; padding: 0.9rem 1.1rem 0.4rem; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.insights .section-title { margin-bottom: 0.1rem; }
+.insights ol { list-style: none; margin: 0; padding: 0; }
+.insight { display: grid; gap: 0.3rem; justify-items: start; padding-block: 0.85rem; border-top: 1px solid var(--line); }
+.insight:first-child { border-top: none; }
+.kind {
+  font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; line-height: 1.6;
+  color: var(--k, var(--muted)); padding: 0 0.45rem; border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--k, var(--muted)) 45%, transparent);
+}
+.k-chance { --k: var(--c-dev); } .k-tool { --k: var(--c-gadget); } .k-policy { --k: var(--c-ai); }
+.k-impact { --k: var(--c-web); } .k-warn { --k: var(--error); } .k-trivia { --k: var(--sun); }
+.insight-title { margin: 0; font-size: 1.05rem; font-weight: 650; line-height: 1.45; text-wrap: pretty; }
+.insight-detail { margin: 0; font-size: 0.92rem; opacity: 0.88; }
+.insight-meta { margin: 0; display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; font-size: 0.8125rem; color: var(--muted); }
+.insight-meta b { color: var(--ink); font-weight: 600; margin-right: 0.35rem; }
+.insight-sources a { color: var(--muted); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.insight-sources a:hover { color: var(--accent); }
+
 /* 新品与 GitHub */
 .briefs { margin-top: 2.5rem; }
 .section-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; margin: 0 0 0.5rem; font-family: var(--font-display); font-size: 1.35rem; }

@@ -26,6 +26,7 @@ export async function runDaily({ store, env = process.env, log = console, now = 
     stories: edition.stories.length,
     products: edition.products.length,
     github: edition.github.length,
+    insights: edition.insights.length,
     ai: edition.ai,
     aiErrors: edition.aiErrors,
     failedSources,

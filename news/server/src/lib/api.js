@@ -15,7 +15,7 @@
 //   POST /auth/logout
 // 需要登录（Authorization: Bearer <token>）：
 //   GET  /me                      账号、偏好、已读
-//   PUT  /me/prefs                { categories?: string[] }   关注的分类
+//   PUT  /me/prefs                { categories?: string[], topicsVersion?: number }   关注的门类和栏目
 //   POST /me/read                 { ids: [...] }
 //   GET  /me/bookmarks
 //   PUT  /me/bookmarks/{id}       { title, url, summary?, date?, category? }
@@ -207,7 +207,9 @@ export function createApi({ store, env = process.env, webauthn } = {}) {
       const state = await store.getState(user.id);
       const b = req.body ?? {};
       const prefs = { ...state.prefs };
-      if (Array.isArray(b.categories)) prefs.categories = b.categories.filter((c) => typeof c === 'string').slice(0, 20).map((c) => c.slice(0, 20));
+      if (Array.isArray(b.categories)) prefs.categories = b.categories.filter((c) => typeof c === 'string').slice(0, 30).map((c) => c.slice(0, 20));
+      // 存下这份列表时 App 的门类版本：以后新加的栏目，读取时据此补上（见 app/src/lib/topics.ts）
+      if (Number.isInteger(b.topicsVersion) && b.topicsVersion > 0 && b.topicsVersion < 1000) prefs.topicsVersion = b.topicsVersion;
       await store.putState(user.id, { ...state, prefs });
       return { json: { prefs } };
     }],

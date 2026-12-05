@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, ApiError } from '../lib/api';
-import { useStore } from '../lib/store';
+import { insightToBookmark, useStore } from '../lib/store';
 import { sync } from '../lib/sync';
-import type { Brief, Edition, Story } from '../lib/types';
+import type { Brief, Edition, Insight, Story } from '../lib/types';
 import { formatDay, timeAgo } from '../lib/format';
-import { CATEGORIES, categoryOf, filterStories, follows, SECTIONS, TOPIC_CLASS } from '../lib/topics';
+import { CATEGORIES, categoryOf, filterStories, follows, INSIGHT_KIND_CLASS, SECTIONS, TOPIC_CLASS } from '../lib/topics';
 
 export function useEdition(date: string | null) {
   const [edition, setEdition] = useState<Edition | null>(null);
@@ -36,11 +36,17 @@ export function EditionView({ date }: { date: string | null }) {
   if (error && !edition) return <div className="state">{error}</div>;
   if (!edition) return null;
 
+  const insights = edition.insights ?? [];
+  const showInsights = insights.length > 0 && follows(followed, '每日信息差');
   const showProducts = edition.products.length > 0 && follows(followed, '今日新品');
   const showGithub = edition.github.length > 0 && follows(followed, 'GitHub 热榜');
   const isSection = (SECTIONS as readonly string[]).includes(active ?? '');
   const showStories = !isSection;
-  const sectionChips = [showProducts && ['今日新品', edition.products.length], showGithub && ['GitHub 热榜', edition.github.length]].filter(Boolean) as [string, number][];
+  const sectionChips = [
+    showInsights && ['每日信息差', insights.length],
+    showProducts && ['今日新品', edition.products.length],
+    showGithub && ['GitHub 热榜', edition.github.length],
+  ].filter(Boolean) as [string, number][];
 
   return (
     <article className="edition">
@@ -48,7 +54,7 @@ export function EditionView({ date }: { date: string | null }) {
         <p className="dateline">{formatDay(edition.date)}</p>
         <h1 className="headline">{edition.headline ?? '今日科技要闻'}</h1>
         <p className="tally">
-          {edition.stories.length} 条新闻 · {edition.products.length} 个新品 · {edition.github.length} 个热门仓库
+          {edition.stories.length} 条新闻{insights.length > 0 && ` · ${insights.length} 条信息差`} · {edition.products.length} 个新品 · {edition.github.length} 个热门仓库
         </p>
       </header>
 
@@ -81,6 +87,9 @@ export function EditionView({ date }: { date: string | null }) {
         ))}
       </nav>
 
+      {/* 信息差放在新闻前面：条数少、最容易被错过 */}
+      {showInsights && (active === null || active === '每日信息差') && <InsightList items={insights} date={edition.date} />}
+
       {showStories && (
         <ol className="stories">
           {visible.map((s) => (
@@ -109,12 +118,73 @@ export function EditionView({ date }: { date: string | null }) {
           生成于 {new Date(edition.generatedAt).toLocaleString('zh-CN', { hour12: false })}，共 {edition.sourceStatus.filter((s) => s.ok).length}/{edition.sourceStatus.length} 个来源可用。
         </p>
         {edition.ai ? (
-          <p>标题、摘要和门类由 AI（{edition.ai.model}）根据各媒体的报道生成，可能有疏漏，以原文为准。</p>
+          <p>标题、摘要、门类和每日信息差由 AI（{edition.ai.model}）根据各媒体的报道生成，可能有疏漏，以原文为准。</p>
         ) : (
           <p>今天没有使用 AI：显示的是各媒体的原标题，门类按关键词自动归类。</p>
         )}
       </footer>
     </article>
+  );
+}
+
+function InsightList({ items, date }: { items: Insight[]; date: string }) {
+  return (
+    <section className="insights" aria-labelledby="insights-title">
+      <h2 className="section-title" id="insights-title">
+        每日信息差
+        <small>大多数人想不到、容易错过的事</small>
+      </h2>
+      <ol>
+        {items.map((it) => (
+          <InsightItem key={it.id} item={it} date={date} />
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function InsightItem({ item, date }: { item: Insight; date: string }) {
+  const saved = useStore((s) => s.bookmarks.some((b) => b.id === item.id));
+  const toggleSaved = useStore((s) => s.toggleSaved);
+  // 同一家媒体的多篇报道只列一次名字
+  const sources = item.sources.filter((s, i, all) => all.findIndex((x) => x.name === s.name) === i);
+  return (
+    <li className="insight">
+      {item.kind && <span className={`kind ${INSIGHT_KIND_CLASS[item.kind] ?? ''}`}>{item.kind}</span>}
+      <h3 className="insight-title">{item.title}</h3>
+      {item.detail && <p className="insight-detail">{item.detail}</p>}
+      <p className="insight-meta">
+        {item.audience && (
+          <span>
+            <b>适合</b>
+            {item.audience}
+          </span>
+        )}
+        <span className="insight-sources">
+          来源：
+          {sources.map((s, i) => (
+            <span key={s.url}>
+              {i > 0 && '、'}
+              <a href={s.url} target="_blank" rel="noopener noreferrer" title={s.title} lang={s.lang}>
+                {s.name}
+              </a>
+            </span>
+          ))}
+        </span>
+      </p>
+      <div className="story-actions">
+        <button
+          className={`action${saved ? ' on' : ''}`}
+          aria-pressed={saved}
+          onClick={() => {
+            toggleSaved(insightToBookmark(item, date));
+            void sync().catch(() => {});
+          }}
+        >
+          {saved ? '已收藏' : '收藏'}
+        </button>
+      </div>
+    </li>
   );
 }
 

@@ -315,5 +315,67 @@
       "count": 1
     }
   ],
-  "aiErrors": []
+  "aiErrors": [],
+  "insights": [
+    {
+      "id": "in-sample0001",
+      "title": "示例：某 AI 写作工具对学生开放一年免费",
+      "detail": "这是一条示例信息差，用来展示版式。正式上线后，这里先说事实，再说为什么多数人会错过，最后说读者可以怎么用或要注意什么。",
+      "audience": "在校学生",
+      "kind": "机会",
+      "sources": [
+        {
+          "name": "36氪",
+          "url": "https://example.com/s02/36%E6%B0%AA",
+          "title": "（示例）示例：大模型公司发布新一代推理模型",
+          "lang": "zh"
+        }
+      ]
+    },
+    {
+      "id": "in-sample0002",
+      "title": "示例：一款常用浏览器插件被曝收集浏览记录",
+      "detail": "示例内容：说明涉及哪个插件、影响哪些人，以及现在可以怎么检查和处理。",
+      "audience": "装了很多浏览器插件的人",
+      "kind": "避坑",
+      "sources": [
+        {
+          "name": "少数派",
+          "url": "https://example.com/s04/%E5%B0%91%E6%95%B0%E6%B4%BE",
+          "title": "（示例）示例：主流浏览器默认启用新的隐私保护功能",
+          "lang": "zh"
+        }
+      ]
+    },
+    {
+      "id": "in-sample0003",
+      "title": "示例：应用商店新规下月生效，小开发者要提前准备",
+      "detail": "示例内容：新规改了什么、从哪天开始、谁会受影响。",
+      "audience": "独立开发者",
+      "kind": "政策",
+      "sources": [
+        {
+          "name": "虎嗅",
+          "url": "https://example.com/s07/%E8%99%8E%E5%97%85",
+          "title": "（示例）示例：监管机构发布应用商店新规",
+          "lang": "zh"
+        }
+      ]
+    },
+    {
+      "id": "in-sample0004",
+      "title": "示例：一个开源小工具能把旧手机变成家用监控",
+      "detail": "示例内容：它能做什么、和同类有什么不同、上手门槛。",
+      "audience": "喜欢折腾的数码爱好者",
+      "kind": "工具",
+      "sources": [
+        {
+          "name": "GitHub Trending",
+          "url": "https://github.com/elementalsouls/Claude-BugHunter",
+          "title": "elementalsouls/Claude-BugHunter",
+          "lang": "en"
+        }
+      ]
+    }
+  ]
 }
