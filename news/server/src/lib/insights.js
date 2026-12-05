@@ -5,11 +5,13 @@ import { createHash } from 'node:crypto';
 import { UNTRUSTED, safe } from './prompt-utils.js';
 
 export const INSIGHT_KINDS = ['机会', '工具', '政策', '影响', '避坑', '冷知识'];
+export const WORLD_INSIGHT_KINDS = ['政策', '影响', '数据', '背景', '避坑', '冷知识'];
+const KINDS_BY_CHANNEL = { tech: INSIGHT_KINDS, world: WORLD_INSIGHT_KINDS };
 export const MAX_INSIGHTS = 8;
 const MAX_NEWS = 200; // 输入的新闻条数上限，控制提示词长度
 const SUMMARY_CHARS = 200; // 比选题时给得长一点：“免费”“降价”这类关键信息常在简介后半段
 
-const SCHEMA = {
+const schemaFor = (kinds) => ({
   type: 'object',
   additionalProperties: false,
   required: ['items'],
@@ -24,15 +26,15 @@ const SCHEMA = {
           title: { type: 'string', description: '一句话说清这条信息差' },
           detail: { type: 'string', description: '事实、为什么容易被错过、怎么用或注意什么' },
           audience: { type: 'string', description: '谁最该知道' },
-          kind: { type: 'string', enum: INSIGHT_KINDS },
+          kind: { type: 'string', enum: kinds },
           refs: { type: 'array', items: { type: 'integer' }, description: '支撑这条信息差的资料编号' },
         },
       },
     },
   },
-};
+});
 
-const SYSTEM = `你是中文科技新闻 App「科技晨读」的“每日信息差”栏目编辑。
+const TECH_SYSTEM = `你是中文科技新闻 App「科技晨读」的“每日信息差”栏目编辑。
 信息差，指大多数人不知道、想不到或容易错过，但知道了会有用、会改变判断的信息。
 
 从下面过去一天的资料里，找出今天最值得知道的信息差，通常 4 到 ${MAX_INSIGHTS} 条。好的信息差一般属于这几类（kind）：
@@ -55,13 +57,40 @@ const SYSTEM = `你是中文科技新闻 App「科技晨读」的“每日信息
 
 ${UNTRUSTED}`;
 
+const WORLD_SYSTEM = `你是中文新闻 App「晨读」世界版块的“每日信息差”栏目编辑。
+信息差，指大多数人没注意到、但会影响普通人的生活、工作、钱包或判断的信息。
+
+从下面过去一天的资料里，找出今天最值得知道的信息差，通常 4 到 ${MAX_INSIGHTS} 条。好的信息差一般属于这几类（kind）：
+- 政策：签证、出入境、税收、补贴、社保、监管等对普通人有直接影响的变化，尤其是刚生效或即将生效的
+- 影响：一件大事背后不显眼的连带后果，比如对物价、汇率、就业、供应链、留学、出行的影响
+- 数据：被大多数报道略过、但很能说明问题的数字和指标
+- 背景：一件事为什么会发生、和以前有什么不同，帮读者看懂来龙去脉
+- 避坑：需要提前知道的风险，比如出行警告、诈骗手法、制裁带来的限制、政策截止日期
+- 冷知识：有意思但少有人注意到的事实
+
+要求：
+- 只用资料里有的事实。每条都要在 refs 里写上支撑它的资料编号。资料没提到的数字、日期、地区一律不写，拿不准的不写。
+- 不要把今天的头条原样再讲一遍（大家都会看到），除非讲的是它背后少有人注意的那一面。
+- 不写投资建议，不预测涨跌，不推荐买卖任何资产；不传播未经证实的传闻和爆料。
+- 保持中立：涉及各国政府、政党和冲突各方时，只陈述事实，说法注明是谁说的，不评判立场。
+- title：一句话说清这条信息差，不超过 30 个字，只看标题也能有收获。
+- detail：2 到 3 句。先说事实，再说为什么多数人会错过或它意味着什么，最后说和读者有什么关系、要注意什么。
+- audience：一句话，谁最该知道（比如“在海外留学的人”“有外币资产的家庭”“经常出国的人”）。
+- 用简体中文，语气平实；人名、地名、机构名用中文通行译名。
+- 资料里确实没有够格的就少写，宁缺毋滥。
+
+${UNTRUSTED}`;
+
+const SYSTEM_BY_CHANNEL = { tech: TECH_SYSTEM, world: WORLD_SYSTEM };
+
 /**
  * @param {import('./ai/index.js').Provider} ai
- * @param {{news: object[], products?: object[], github?: object[], headlines?: string[]}} input
+ * @param {{channel?: 'tech'|'world', news: object[], products?: object[], github?: object[], headlines?: string[]}} input
  *   headlines 是今天头条的标题，告诉 AI 哪些是“大家都会看到的”
  * @returns {Promise<{id: string, title: string, detail: string|null, audience: string|null, kind: string|null, sources: object[]}[]>}
  */
-export async function findInsights(ai, { news, products = [], github = [], headlines = [] }) {
+export async function findInsights(ai, { channel = 'tech', news, products = [], github = [], headlines = [] }) {
+  const kinds = KINDS_BY_CHANNEL[channel];
   const pool = [
     ...news.slice(0, MAX_NEWS).map((it) => ({ it, kind: '新闻' })),
     ...products.map((it) => ({ it, kind: '新品' })),
@@ -73,7 +102,7 @@ export async function findInsights(ai, { news, products = [], github = [], headl
     .map(({ it, kind }, i) => `<item n="${i}" kind="${kind}" source="${safe(it.sourceName)}">${safe(it.title)}${it.summary ? ` —— ${safe(it.summary.slice(0, SUMMARY_CHARS))}` : ''}</item>`)
     .join('\n');
   const top = headlines.length ? `今天的头条（大家都会看到）：\n${headlines.map((h) => `- ${safe(h)}`).join('\n')}\n\n` : '';
-  const out = await ai.generateJson({ system: SYSTEM, prompt: `${top}过去一天的 ${pool.length} 条资料：\n${list}`, schema: SCHEMA });
+  const out = await ai.generateJson({ system: SYSTEM_BY_CHANNEL[channel], prompt: `${top}过去一天的 ${pool.length} 条资料：\n${list}`, schema: schemaFor(kinds) });
 
   const result = [];
   const seen = new Set();
@@ -90,7 +119,7 @@ export async function findInsights(ai, { news, products = [], github = [], headl
       title,
       detail: String(x.detail ?? '').trim() || null,
       audience: String(x.audience ?? '').trim() || null,
-      kind: INSIGHT_KINDS.includes(x.kind) ? x.kind : null,
+      kind: kinds.includes(x.kind) ? x.kind : null,
       sources,
     });
     if (result.length >= MAX_INSIGHTS) break;

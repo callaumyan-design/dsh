@@ -27,8 +27,6 @@ jobs:
           cache: npm
           cache-dependency-path: news/server/package-lock.json
       - run: npm ci
-      - run: node scripts/probe-sources.js $PROBE_URLS
-        env:
-          PROBE_URLS: https://feeds.bbci.co.uk/news/world/rss.xml https://feeds.bbci.co.uk/news/business/rss.xml https://www.theguardian.com/world/rss https://www.theguardian.com/uk/business/rss https://www.aljazeera.com/xml/rss/all.xml https://feeds.npr.org/1004/rss.xml https://rss.dw.com/rdf/rss-en-world https://www.france24.com/en/rss https://www.cnbc.com/id/100727362/device/rss/rss.html https://www.cnbc.com/id/20910258/device/rss/rss.html https://rss.nytimes.com/services/xml/rss/nyt/World.xml https://rss.nytimes.com/services/xml/rss/nyt/Business.xml https://feeds.a.dj.com/rss/RSSWorldNews.xml https://www.economist.com/finance-and-economics/rss.xml https://asia.nikkei.com/rss/feed/nar https://www.scmp.com/rss/4/feed https://www.ft.com/world?format=rss https://feeds.bbci.co.uk/zhongwen/simp/rss.xml https://www.zaobao.com/rss/realtime/china https://www.zaobao.com/rss/realtime/world https://rss.dw.com/rdf/rss-chi-all https://www.rfi.fr/cn/rss https://www.ftchinese.com/rss/news https://cn.nytimes.com/rss/ https://www.chinanews.com.cn/rss/scroll-news.xml http://www.people.com.cn/rss/politics.xml https://cn.wsj.com/zh-hans/rss
+      - run: node scripts/probe-sources.js
       - name: 历史新闻能补到哪天
         run: node scripts/probe-history.js 16

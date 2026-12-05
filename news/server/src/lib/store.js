@@ -13,6 +13,11 @@ export function mergeRead(existing, ids) {
   return [...set].slice(-READ_LIMIT);
 }
 
+/** 每个版块的期分开存。科技版块沿用最早的位置（根目录），其他版块放在以版块命名的子目录 */
+export const editionBlob = (channel, date) => (channel === 'tech' ? `${date}.json` : `${channel}/${date}.json`);
+export const indexBlob = (channel) => (channel === 'tech' ? 'index.json' : `${channel}/index.json`);
+const channelOfEdition = (ed) => ed.channel ?? 'tech';
+
 const indexEntry = (ed) => ({ date: ed.date, headline: ed.headline ?? null, storyCount: ed.stories?.length ?? 0, generatedAt: ed.generatedAt });
 
 export function memoryStore() {
@@ -22,17 +27,21 @@ export function memoryStore() {
   return {
     _tables: t,
     async putEdition(ed) {
-      editions.set(ed.date, clone(ed));
+      editions.set(editionBlob(channelOfEdition(ed), ed.date), clone(ed));
     },
-    async getEdition(date) {
-      return clone(editions.get(date) ?? null);
+    async getEdition(date, channel = 'tech') {
+      return clone(editions.get(editionBlob(channel, date)) ?? null);
     },
-    async getLatestEdition() {
-      const last = [...editions.keys()].sort().at(-1);
-      return last ? clone(editions.get(last)) : null;
+    async getLatestEdition(channel = 'tech') {
+      const [latest] = await this.listEditions(1, channel);
+      return latest ? this.getEdition(latest.date, channel) : null;
     },
-    async listEditions(limit = 60) {
-      return [...editions.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, limit).map(indexEntry);
+    async listEditions(limit = 60, channel = 'tech') {
+      return [...editions.values()]
+        .filter((ed) => channelOfEdition(ed) === channel)
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .slice(0, limit)
+        .map(indexEntry);
     },
     async createUser(user) {
       t.users.set(user.id, clone(user));
@@ -151,18 +160,19 @@ export async function azureStore(connection) {
 
   return {
     async putEdition(ed) {
-      await writeBlob(`${ed.date}.json`, ed);
-      const index = (await readBlob('index.json')) ?? [];
+      const channel = channelOfEdition(ed);
+      await writeBlob(editionBlob(channel, ed.date), ed);
+      const index = (await readBlob(indexBlob(channel))) ?? [];
       const next = [indexEntry(ed), ...index.filter((i) => i.date !== ed.date)].sort((a, b) => b.date.localeCompare(a.date));
-      await writeBlob('index.json', next);
+      await writeBlob(indexBlob(channel), next);
     },
-    getEdition: (date) => readBlob(`${date}.json`),
-    async getLatestEdition() {
-      const [latest] = (await readBlob('index.json')) ?? [];
-      return latest ? readBlob(`${latest.date}.json`) : null;
+    getEdition: (date, channel = 'tech') => readBlob(editionBlob(channel, date)),
+    async getLatestEdition(channel = 'tech') {
+      const [latest] = (await readBlob(indexBlob(channel))) ?? [];
+      return latest ? readBlob(editionBlob(channel, latest.date)) : null;
     },
-    async listEditions(limit = 60) {
-      return ((await readBlob('index.json')) ?? []).slice(0, limit);
+    async listEditions(limit = 60, channel = 'tech') {
+      return ((await readBlob(indexBlob(channel))) ?? []).slice(0, limit);
     },
     createUser: (u) => upsert('users', { partitionKey: 'u', rowKey: u.id, name: u.name, createdAt: u.createdAt }),
     async getUser(id) {

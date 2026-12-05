@@ -164,3 +164,47 @@ test('推送：订阅、退订、群发并清理失效订阅', async () => {
   assert.equal(notificationFor({ date: 'd', stories: [{ title: '头条' }] }).body, '头条');
   assert.deepEqual(await broadcast(store, edition, { env: {}, sender }), { sent: 0, removed: 0, failed: 0 });
 });
+
+test('世界版块：独立的期和往期', async () => {
+  const { store, call } = setup();
+  await store.putEdition({ channel: 'tech', date: '2026-11-21', headline: '科技', stories: [], generatedAt: 'a' });
+  await store.putEdition({ channel: 'world', date: '2026-11-21', headline: '世界', stories: [{}], generatedAt: 'b' });
+  await store.putEdition({ channel: 'world', date: '2026-11-20', headline: '世界昨天', stories: [], generatedAt: 'c' });
+  assert.equal((await call('GET', '/editions/latest')).json.headline, '科技');
+  assert.equal((await call('GET', '/world/editions/latest')).json.headline, '世界');
+  assert.deepEqual((await call('GET', '/world/editions')).json.map((e) => e.date), ['2026-11-21', '2026-11-20']);
+  assert.deepEqual((await call('GET', '/editions')).json.map((e) => e.date), ['2026-11-21']);
+  assert.equal((await call('GET', '/world/editions/2026-11-20')).json.headline, '世界昨天');
+  assert.equal((await call('GET', '/editions/2026-11-20')).status, 404);
+  assert.equal((await call('GET', '/sports/editions/latest')).status, 404);
+});
+
+test('推送：按版块订阅，旧订阅只收科技版块', async () => {
+  const { store, call } = setup();
+  const sub = (endpoint, channels) => call('POST', '/push/subscribe', { body: { subscription: { endpoint, keys: { p256dh: 'p', auth: 'a' } }, ...(channels ? { channels } : {}) } });
+  await sub('https://push/both');
+  await sub('https://push/world', ['world', 'bogus']);
+  assert.equal((await sub('https://push/none', ['bogus'])).status, 400);
+  await store.putPush({ endpoint: 'https://push/old', keys: { p256dh: 'p', auth: 'a' } }); // 世界版块之前的订阅，没有 channels
+  assert.deepEqual((await store.listPush()).find((s) => s.endpoint === 'https://push/world').channels, ['world']);
+
+  const sentTo = async (channel) => {
+    const sent = [];
+    const sender = { setVapidDetails() {}, async sendNotification(s, payload) { sent.push([s.endpoint, JSON.parse(payload)]); } };
+    await broadcast(store, { channel, date: '2026-11-21', headline: 'h', stories: [] }, { env, sender });
+    return sent;
+  };
+  const tech = await sentTo('tech');
+  assert.deepEqual(tech.map(([e]) => e).sort(), ['https://push/both', 'https://push/old']);
+  const world = await sentTo('world');
+  assert.deepEqual(world.map(([e]) => e).sort(), ['https://push/both', 'https://push/world']);
+  assert.equal(world[0][1].title, '今日世界要闻');
+  assert.equal(world[0][1].url, './#/world/day/2026-11-21');
+});
+
+test('偏好：世界版块关注的门类', async () => {
+  const { call } = setup();
+  const { token } = await register(call);
+  await call('PUT', '/me/prefs', { token, body: { worldTopics: ['经济', '市场'], worldTopicsVersion: 1 } });
+  assert.deepEqual((await call('GET', '/me', { token })).json.prefs, { worldTopics: ['经济', '市场'], worldTopicsVersion: 1 });
+});

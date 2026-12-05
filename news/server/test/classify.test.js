@@ -35,3 +35,18 @@ test('来源门类在同分时起决定作用', () => {
   assert.equal(c('新手机芯片曝光', '', '数码'), '数码');
   assert.equal(c('新手机芯片曝光', '', '芯片与硬件'), '芯片与硬件');
 });
+
+test('世界版块的分类', () => {
+  const w = (title, sourceCategory = null) => classify({ title, summary: '', sourceCategory }, 'world');
+  assert.equal(w('美联储宣布降息 25 个基点'), '经济');
+  assert.equal(w('以色列与哈马斯达成新一轮停火协议'), '冲突与安全');
+  assert.equal(w('国务院发布促消费新政'), '中国');
+  assert.equal(w('日经指数大跌 4%，日元走强'), '市场');
+  assert.equal(w('台风登陆广东 数十万人转移'), '能源与气候');
+  assert.equal(w('Fed cuts interest rates as inflation cools'), '经济');
+  assert.equal(w('Protests erupt in Paris over pension reform'), '社会');
+  assert.equal(w('A quiet day', '国际'), '国际');
+  assert.equal(w('A quiet day'), '其他');
+  // 科技版块的门类不会出现在世界版块
+  assert.equal(w('Apple launches new iPhone'), '其他');
+});

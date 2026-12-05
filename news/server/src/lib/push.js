@@ -8,13 +8,17 @@ export function pushConfigured(env = process.env) {
 /** 通知内容：今天的总览，没有就用头条标题。 */
 export function notificationFor(edition) {
   const top = edition.stories?.[0]?.title;
+  const world = edition.channel === 'world';
   return {
-    title: '今日科技要闻',
-    body: edition.headline || top || '今天的科技新闻已更新',
-    tag: `edition-${edition.date}`,
-    url: `./#/day/${edition.date}`,
+    title: world ? '今日世界要闻' : '今日科技要闻',
+    body: edition.headline || top || (world ? '今天的世界新闻已更新' : '今天的科技新闻已更新'),
+    tag: `edition-${edition.channel ?? 'tech'}-${edition.date}`,
+    url: world ? `./#/world/day/${edition.date}` : `./#/day/${edition.date}`,
   };
 }
+
+/** 订阅想收到哪些版块的提醒。早于世界版块的订阅没有这个字段，只收科技版块 */
+export const wantsChannel = (sub, channel) => (Array.isArray(sub.channels) ? sub.channels : ['tech']).includes(channel);
 
 /**
  * 发给所有订阅。失效的订阅（404/410）会被删除。
@@ -24,7 +28,8 @@ export async function broadcast(store, edition, { env = process.env, sender = we
   if (!pushConfigured(env)) return { sent: 0, removed: 0, failed: 0 };
   sender.setVapidDetails(env.VAPID_SUBJECT || 'mailto:noreply@example.com', env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY);
   const payload = JSON.stringify(notificationFor(edition));
-  const subs = await store.listPush();
+  const channel = edition.channel ?? 'tech';
+  const subs = (await store.listPush()).filter((sub) => wantsChannel(sub, channel));
   const result = { sent: 0, removed: 0, failed: 0 };
   await Promise.all(
     subs.map(async (sub) => {

@@ -125,3 +125,51 @@ test('每日信息差：AI 出错时这一栏为空，并记录原因；没有 A
   assert.deepEqual(ed.aiErrors, [{ step: 'insights', message: 'timeout' }]);
   assert.deepEqual((await buildEdition({ ai: null, now, collectImpl })).insights, []);
 });
+
+test('世界版块：只抓世界版块的来源，用世界版块的门类和提示词，没有新品和 GitHub', async () => {
+  let asked;
+  const worldItems = [
+    { id: 'w1', sourceId: 'bbc-world', sourceName: 'BBC', lang: 'en', section: 'news', title: 'Fed cuts rates', url: 'https://bbc/1', summary: 's', publishedAt: '2026-11-20T10:00:00.000Z' },
+    { id: 'w2', sourceId: 'chinanews', sourceName: '中国新闻网', lang: 'zh', section: 'news', title: '美联储降息', url: 'https://cn/2', summary: 's', publishedAt: '2026-11-20T11:00:00.000Z' },
+  ];
+  const collectWorld = async ({ sources }) => {
+    asked = sources;
+    return { items: worldItems, status: [] };
+  };
+  const ai = fakeAi({
+    select: (req) => {
+      assert.match(req.system, /世界版块/);
+      assert.match(req.system, /注明是谁说的/); // 中立要求
+      assert.deepEqual(req.schema.properties.stories.items.properties.category.enum, ['国际', '中国', '经济', '市场', '冲突与安全', '能源与气候', '社会']);
+      return { headline: '美联储降息', stories: [{ items: [0, 1], category: '经济', importance: 5 }] };
+    },
+    summary: (req) => {
+      assert.match(req.system, /世界版块/);
+      return { stories: [{ key: '0', title: '美联储降息 25 个基点', summary: '据 BBC 报道……' }] };
+    },
+    brief: () => {
+      throw new Error('世界版块不该有新品和 GitHub');
+    },
+    insights: (req) => {
+      assert.match(req.system, /世界版块/);
+      assert.match(req.system, /不推荐买卖任何资产/);
+      assert.deepEqual(req.schema.properties.items.items.properties.kind.enum, ['政策', '影响', '数据', '背景', '避坑', '冷知识']);
+      return { items: [{ title: '降息对留学生汇款的影响', detail: 'd', audience: '留学生家庭', kind: '影响', refs: [1] }] };
+    },
+  });
+  const ed = await buildEdition({ ai, channel: 'world', now, collectImpl: collectWorld });
+  assert.ok(asked.length > 10 && asked.every((s) => s.channel === 'world'), '只传世界版块的来源');
+  assert.equal(ed.channel, 'world');
+  assert.equal(ed.stories[0].category, '经济');
+  assert.deepEqual(ed.products, []);
+  assert.deepEqual(ed.github, []);
+  assert.equal(ed.insights[0].kind, '影响');
+  assert.deepEqual(ed.aiErrors, []);
+});
+
+test('没有 AI 时世界版块按世界门类归类', async () => {
+  const items = [{ id: 'w1', sourceName: 'CNBC', sourceCategory: '市场', lang: 'en', section: 'news', title: 'Oil prices jump after OPEC output cut', url: 'https://c/1', summary: '', publishedAt: '2026-11-20T10:00:00.000Z' }];
+  const ed = await buildEdition({ ai: null, channel: 'world', now, collectImpl: async () => ({ items, status: [] }) });
+  assert.equal(ed.stories[0].category, '能源与气候');
+  assert.equal(ed.channel, 'world');
+});
