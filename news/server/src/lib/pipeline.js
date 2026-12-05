@@ -2,12 +2,14 @@
 // AI 任何一步失败都退回到“原标题 + 原简介”，新闻照常更新，失败原因记在 aiErrors 里。
 import { createHash } from 'node:crypto';
 import { collect } from './sources/index.js';
-import { CATEGORIES } from './sources/config.js';
+import { CATEGORIES_BY_CHANNEL, sourcesFor } from './sources/config.js';
 import { classify } from './classify.js';
 import { UNTRUSTED, safe } from './prompt-utils.js';
 import { findInsights } from './insights.js';
 
 export const MAX_CANDIDATES = 250;
+// 世界版块来源多、更新频繁，多给一些候选
+const MAX_CANDIDATES_BY_CHANNEL = { tech: MAX_CANDIDATES, world: 300 };
 export const MAX_STORIES = 30;
 const SUMMARY_BATCH = 10;
 const BRIEF_LIMIT = 10;
@@ -17,7 +19,7 @@ export function editionDate(now = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }
 
-const SELECT_SCHEMA = {
+const selectSchema = (categories) => ({
   type: 'object',
   additionalProperties: false,
   required: ['headline', 'stories'],
@@ -31,15 +33,15 @@ const SELECT_SCHEMA = {
         required: ['items', 'category', 'importance'],
         properties: {
           items: { type: 'array', items: { type: 'integer' }, description: '报道同一件事的条目编号' },
-          category: { type: 'string', enum: CATEGORIES },
+          category: { type: 'string', enum: categories },
           importance: { type: 'integer', description: '1 到 5，5 最重要' },
         },
       },
     },
   },
-};
+});
 
-const SELECT_SYSTEM = `你是中文科技新闻 App 的值班主编，负责从过去一天各家科技媒体的报道里挑出“数码圈、科技圈的大事”。
+const TECH_SELECT = `你是中文科技新闻 App 的值班主编，负责从过去一天各家科技媒体的报道里挑出“数码圈、科技圈的大事”。
 
 要求：
 - 选出最多 ${MAX_STORIES} 件最值得读者知道的事，按重要程度从高到低排列。
@@ -48,6 +50,23 @@ const SELECT_SYSTEM = `你是中文科技新闻 App 的值班主编，负责从�
 - 不要：促销与优惠信息、导购、小版本更新、纯观点或评测汇总、软文广告、明显的标题党。
 - category 从给定分类中选一个；importance 用 1–5 分。
 - headline：一句话（不超过 40 个字）概括今天科技圈最重要的动向。
+
+${UNTRUSTED}`;
+
+// 世界版块：政治话题多，特别要求中立、注明说法来自谁
+const NEUTRAL = `保持中立客观：只陈述资料里的事实；各方的说法要注明是谁说的（如“据路透社报道”“某国政府称”“批评者认为”）；
+资料之间说法不一致时都写上；不加评论、不下结论、不用带立场的形容词，也不替任何一方定性。`;
+
+const WORLD_SELECT = `你是中文新闻 App「晨读」世界版块的值班主编，负责从过去一天各家媒体的报道里挑出世界上的大事。
+
+要求：
+- 选出最多 ${MAX_STORIES} 件最值得读者知道的事，按重要程度从高到低排列。
+- 多家媒体报道同一件事时，把这些条目编号放进同一个 items 里，只算一件事。
+- 优先：影响大、涉及多国或大量人口的事；重要政策、选举和外交动向；重要经济数据和央行决定；金融市场的大幅波动；战争和冲突的重大进展；重大灾害和公共卫生事件。
+- 不要：娱乐八卦、体育赛果（除非有重大社会影响）、地方性小事件、纯评论和专栏、软文、明显的标题党。
+- category 从给定门类中选一个；importance 用 1–5 分。
+- headline：一句话（不超过 40 个字）概括今天世界上最重要的动向，只陈述事实。
+${NEUTRAL}
 
 ${UNTRUSTED}`;
 
@@ -72,13 +91,27 @@ const SUMMARY_SCHEMA = {
   },
 };
 
-const SUMMARY_SYSTEM = `你是中文科技新闻 App 的编辑。每件事给你一家或几家媒体的报道（标题和简介），请写：
+const TECH_SUMMARY = `你是中文科技新闻 App 的编辑。每件事给你一家或几家媒体的报道（标题和简介），请写：
 - title：中文新闻标题，不超过 30 个字，说清楚谁做了什么，不用标题党。
 - summary：2 到 3 句中文摘要，交代事实、关键数字和为什么重要。只写资料里有的内容，不确定的不写，不要夸大。
 - 产品名、公司名、技术名词保留通用写法（如 iPhone、OpenAI、Snapdragon）。
 - key 原样照抄。
 
 ${UNTRUSTED}`;
+
+const WORLD_SUMMARY = `你是中文新闻 App「晨读」世界版块的编辑。每件事给你一家或几家媒体的报道（标题和简介），请写：
+- title：中文新闻标题，不超过 30 个字，说清楚谁做了什么，不用标题党。
+- summary：2 到 3 句中文摘要，交代事实、关键数字和影响。只写资料里有的内容，不确定的不写，不要夸大。
+- 人名、地名、机构名用中文通行译名，必要时括号注明原文。
+- key 原样照抄。
+${NEUTRAL}
+
+${UNTRUSTED}`;
+
+const PROMPTS = {
+  tech: { select: TECH_SELECT, summary: TECH_SUMMARY },
+  world: { select: WORLD_SELECT, summary: WORLD_SUMMARY },
+};
 
 const BRIEF_SCHEMA = {
   type: 'object',
@@ -110,12 +143,12 @@ ${UNTRUSTED}`;
 
 const storyId = (urls) => createHash('sha1').update(urls.slice().sort().join('|')).digest('base64url').slice(0, 12);
 
-function rawStory(it) {
+function rawStory(it, channel) {
   return {
     id: storyId([it.url]),
     title: it.title,
     summary: it.summary || null,
-    category: classify(it),
+    category: classify(it, channel),
     importance: null,
     image: it.image ?? null,
     publishedAt: it.publishedAt,
@@ -128,14 +161,15 @@ function rawBrief(it) {
 }
 
 /** 第一步：从候选里挑出大事、合并重复报道。 */
-async function selectStories(ai, candidates) {
+async function selectStories(ai, candidates, channel) {
+  const categories = CATEGORIES_BY_CHANNEL[channel];
   const list = candidates
     .map((it, i) => `<item n="${i}" source="${safe(it.sourceName)}">${safe(it.title)}${it.summary ? ` —— ${safe(it.summary.slice(0, 120))}` : ''}</item>`)
     .join('\n');
   const out = await ai.generateJson({
-    system: SELECT_SYSTEM,
-    prompt: `可选分类：${CATEGORIES.join('、')}\n\n过去一天的 ${candidates.length} 条报道：\n${list}`,
-    schema: SELECT_SCHEMA,
+    system: PROMPTS[channel].select,
+    prompt: `可选门类：${categories.join('、')}\n\n过去一天的 ${candidates.length} 条报道：\n${list}`,
+    schema: selectSchema(categories),
   });
   const used = new Set();
   const stories = [];
@@ -145,7 +179,7 @@ async function selectStories(ai, candidates) {
     members.forEach((n) => used.add(n));
     stories.push({
       members: members.map((n) => candidates[n]),
-      category: CATEGORIES.includes(s.category) ? s.category : null,
+      category: categories.includes(s.category) ? s.category : null,
       importance: Math.min(5, Math.max(1, Number(s.importance) || 1)),
     });
     if (stories.length >= MAX_STORIES) break;
@@ -155,7 +189,7 @@ async function selectStories(ai, candidates) {
 }
 
 /** 第二步：给每件事写中文标题和摘要，按批处理。 */
-async function summarize(ai, stories) {
+async function summarize(ai, stories, channel) {
   const results = new Map();
   for (let i = 0; i < stories.length; i += SUMMARY_BATCH) {
     const batch = stories.slice(i, i + SUMMARY_BATCH);
@@ -166,7 +200,7 @@ async function summarize(ai, stories) {
         return `## key=${key}\n${reports}`;
       })
       .join('\n\n');
-    const out = await ai.generateJson({ system: SUMMARY_SYSTEM, prompt, schema: SUMMARY_SCHEMA });
+    const out = await ai.generateJson({ system: PROMPTS[channel].summary, prompt, schema: SUMMARY_SCHEMA });
     for (const r of out.stories ?? []) results.set(String(r.key), r);
   }
   return results;
@@ -184,14 +218,14 @@ async function briefs(ai, items) {
 
 /**
  * 生成一期。
- * @param {{ai: import('./ai/index.js').Provider | null, now?: Date, collectImpl?: typeof collect, log?: Console}} opts
+ * @param {{ai: import('./ai/index.js').Provider | null, channel?: 'tech'|'world', now?: Date, collectImpl?: typeof collect, log?: Console}} opts
  */
-export async function buildEdition({ ai, now = new Date(), collectImpl = collect, log = console } = {}) {
-  const { items, status } = await collectImpl({ now });
+export async function buildEdition({ ai, channel = 'tech', now = new Date(), collectImpl = collect, log = console } = {}) {
+  const { items, status } = await collectImpl({ now, sources: sourcesFor(channel) });
   const news = items
     .filter((i) => i.section === 'news')
     .sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''))
-    .slice(0, MAX_CANDIDATES);
+    .slice(0, MAX_CANDIDATES_BY_CHANNEL[channel]);
   const products = items.filter((i) => i.section === 'products').slice(0, BRIEF_LIMIT);
   const github = items.filter((i) => i.section === 'github').slice(0, BRIEF_LIMIT);
   const aiErrors = [];
@@ -201,9 +235,9 @@ export async function buildEdition({ ai, now = new Date(), collectImpl = collect
   let aiPicked = false;
   if (ai && news.length) {
     try {
-      const picked = await selectStories(ai, news);
+      const picked = await selectStories(ai, news, channel);
       headline = picked.headline;
-      const texts = await summarize(ai, picked.stories);
+      const texts = await summarize(ai, picked.stories, channel);
       stories = picked.stories.map((s, i) => {
         const t = texts.get(String(i));
         const lead = s.members[0];
@@ -212,7 +246,7 @@ export async function buildEdition({ ai, now = new Date(), collectImpl = collect
           title: t?.title || lead.title,
           summary: t?.summary || lead.summary || null,
           // AI 给的门类无效时，按标题和简介里的关键词归类
-          category: s.category ?? classify({ title: s.members.map((m) => m.title).join(' / '), summary: s.members.map((m) => m.summary).join(' '), sourceCategory: lead.sourceCategory }),
+          category: s.category ?? classify({ title: s.members.map((m) => m.title).join(' / '), summary: s.members.map((m) => m.summary).join(' '), sourceCategory: lead.sourceCategory }, channel),
           importance: s.importance,
           image: s.members.find((m) => m.image)?.image ?? null,
           publishedAt: s.members.map((m) => m.publishedAt).filter(Boolean).sort()[0] ?? null,
@@ -226,7 +260,7 @@ export async function buildEdition({ ai, now = new Date(), collectImpl = collect
     }
   }
   // 没有 AI 或 AI 失败：按时间列出最新的报道
-  stories ??= news.slice(0, 40).map(rawStory);
+  stories ??= news.slice(0, 40).map((it) => rawStory(it, channel));
 
   let productList = products.map(rawBrief);
   let githubList = github.map(rawBrief);
@@ -249,7 +283,7 @@ export async function buildEdition({ ai, now = new Date(), collectImpl = collect
   let insights = [];
   if (ai && (news.length || products.length || github.length)) {
     try {
-      insights = await findInsights(ai, { news, products, github, headlines: aiPicked ? stories.slice(0, 8).map((s) => s.title) : [] });
+      insights = await findInsights(ai, { channel, news, products, github, headlines: aiPicked ? stories.slice(0, 8).map((s) => s.title) : [] });
     } catch (err) {
       log.error?.(`AI 生成每日信息差失败：${err.message}`);
       aiErrors.push({ step: 'insights', message: err.message });
@@ -257,6 +291,7 @@ export async function buildEdition({ ai, now = new Date(), collectImpl = collect
   }
 
   return {
+    channel,
     date: editionDate(now),
     generatedAt: now.toISOString(),
     ai: ai ? { provider: ai.name, model: ai.model } : null,

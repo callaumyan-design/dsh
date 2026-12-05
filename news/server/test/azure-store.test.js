@@ -18,6 +18,12 @@ test('Azure 存储：每期、账号、密钥、会话、收藏、推送', { ski
   assert.equal((await store.getEdition('2026-11-20')).stories[0].title, '中文标题');
   assert.equal(await store.getEdition('1999-01-01'), null);
   assert.deepEqual((await store.listEditions()).map((e) => [e.date, e.storyCount]), [['2026-11-21', 2], ['2026-11-20', 1]]);
+  // 世界版块分开存
+  await store.putEdition({ channel: 'world', date: '2026-11-21', headline: '世界', stories: [{}, {}, {}], generatedAt: 'w' });
+  assert.equal((await store.getLatestEdition('world')).headline, '世界');
+  assert.equal((await store.getLatestEdition()).headline, '乙2');
+  assert.equal((await store.getEdition('2026-11-20', 'world')), null);
+  assert.deepEqual((await store.listEditions(60, 'world')).map((e) => [e.date, e.storyCount]), [['2026-11-21', 3]]);
 
   await store.createUser({ id: u1, name: '小明', createdAt: 't' });
   assert.deepEqual(await store.getUser(u1), { id: u1, name: '小明', createdAt: 't' });

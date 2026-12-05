@@ -3,21 +3,15 @@ import { EditionView } from './components/Edition';
 import { Archive, Me, Saved } from './components/Pages';
 import { sync } from './lib/sync';
 import { useStore } from './lib/store';
-
-type Route = { name: 'today' } | { name: 'day'; date: string } | { name: 'archive' } | { name: 'saved' } | { name: 'me' };
-
-function parse(hash: string): Route {
-  const h = hash.replace(/^#/, '');
-  const day = h.match(/^\/day\/(\d{4}-\d{2}-\d{2})$/);
-  if (day) return { name: 'day', date: day[1] };
-  if (h === '/archive') return { name: 'archive' };
-  if (h === '/saved') return { name: 'saved' };
-  if (h === '/me') return { name: 'me' };
-  return { name: 'today' };
-}
+import { CHANNELS, CHANNEL_CONFIG, type Channel } from './lib/topics';
+import { archiveHref, parse, todayHref } from './lib/routes';
 
 function useRoute() {
-  const [route, setRoute] = useState(() => parse(location.hash));
+  const [route, setRoute] = useState(() => {
+    // 从主屏幕打开时地址里没有 #：回到上次看的版块
+    if (!location.hash && useStore.getState().channel === 'world') history.replaceState(null, '', todayHref('world'));
+    return parse(location.hash);
+  });
   useEffect(() => {
     const on = () => {
       setRoute(parse(location.hash));
@@ -29,16 +23,17 @@ function useRoute() {
   return route;
 }
 
-const TABS = [
-  { href: '#/', label: '今天', match: ['today', 'day'] },
-  { href: '#/archive', label: '往期', match: ['archive'] },
-  { href: '#/saved', label: '收藏', match: ['saved'] },
-  { href: '#/me', label: '我的', match: ['me'] },
-];
-
 export function App() {
   const route = useRoute();
   const savedCount = useStore((s) => s.bookmarks.length);
+  const lastChannel = useStore((s) => s.channel);
+  const setChannel = useStore((s) => s.setChannel);
+  const channel = 'channel' in route ? route.channel : lastChannel;
+
+  // 记住正在看的版块：底部“今天”“往期”和下次打开都回到这里
+  useEffect(() => {
+    if ('channel' in route && route.channel !== lastChannel) setChannel(route.channel);
+  }, [route, lastChannel, setChannel]);
 
   useEffect(() => {
     void sync().catch(() => {});
@@ -52,15 +47,34 @@ export function App() {
     if (route.name === 'saved' || route.name === 'me') void sync().catch(() => {});
   }, [route.name]);
 
+  // 切换版块：今天 ↔ 今天，往期 ↔ 往期，其他页面去那个版块的今天
+  const switchTo = (c: Channel) => (route.name === 'archive' ? archiveHref(c) : todayHref(c));
+
+  const tabs = [
+    { href: todayHref(channel), label: '今天', on: route.name === 'today' || route.name === 'day' },
+    { href: archiveHref(channel), label: '往期', on: route.name === 'archive' },
+    { href: '#/saved', label: '收藏', on: route.name === 'saved' },
+    { href: '#/me', label: '我的', on: route.name === 'me' },
+  ];
+
   return (
     <div className="shell">
       <header className="topbar">
-        <a href="#/" className="brand">
-          科技晨读
-        </a>
+        <div className="topbar-left">
+          <a href={todayHref(channel)} className="brand">
+            晨读
+          </a>
+          <nav className="channels" aria-label="版块">
+            {CHANNELS.map((c) => (
+              <a key={c} href={switchTo(c)} className={`channel${c === channel ? ' on' : ''}`} aria-current={c === channel && 'channel' in route ? 'true' : undefined}>
+                {CHANNEL_CONFIG[c].name}
+              </a>
+            ))}
+          </nav>
+        </div>
         <nav className="tabs" aria-label="主导航">
-          {TABS.map((t) => (
-            <a key={t.href} href={t.href} className={`tab${t.match.includes(route.name) ? ' on' : ''}`} aria-current={t.match.includes(route.name) ? 'page' : undefined}>
+          {tabs.map((t) => (
+            <a key={t.label} href={t.href} className={`tab${t.on ? ' on' : ''}`} aria-current={t.on ? 'page' : undefined}>
               {t.label}
               {t.label === '收藏' && savedCount > 0 && <span className="count">{savedCount}</span>}
             </a>
@@ -68,9 +82,9 @@ export function App() {
         </nav>
       </header>
       <main className="content">
-        {route.name === 'today' && <EditionView date={null} />}
-        {route.name === 'day' && <EditionView key={route.date} date={route.date} />}
-        {route.name === 'archive' && <Archive />}
+        {route.name === 'today' && <EditionView key={`${route.channel}-today`} channel={route.channel} date={null} />}
+        {route.name === 'day' && <EditionView key={`${route.channel}-${route.date}`} channel={route.channel} date={route.date} />}
+        {route.name === 'archive' && <Archive key={route.channel} channel={route.channel} />}
         {route.name === 'saved' && <Saved />}
         {route.name === 'me' && <Me />}
       </main>

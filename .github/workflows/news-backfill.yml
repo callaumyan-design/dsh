@@ -5,6 +5,11 @@ name: 科技晨读（补录往期）
 on:
   workflow_dispatch:
     inputs:
+      channel:
+        description: '版块'
+        type: choice
+        options: [tech, world]
+        default: tech
       days:
         description: '往前补几天'
         default: '15'
@@ -67,11 +72,12 @@ jobs:
           DAYS: ${{ inputs.days }}
           FORCE: ${{ inputs.force && '--force' || '' }}
           DATES: ${{ inputs.dates }}
+          CHANNEL: ${{ inputs.channel }}
         run: |
           if [ -n "$DATES" ]; then
-            node scripts/backfill.js --dates "$DATES"
+            node scripts/backfill.js --channel "$CHANNEL" --dates "$DATES"
           else
-            node scripts/backfill.js "$DAYS" $FORCE
+            node scripts/backfill.js --channel "$CHANNEL" "$DAYS" $FORCE
           fi
       - name: 补录后的期
         if: always()

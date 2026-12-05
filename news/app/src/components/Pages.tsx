@@ -3,30 +3,31 @@ import { api, API_BASE } from '../lib/api';
 import { useStore } from '../lib/store';
 import { sync } from '../lib/sync';
 import { loginWithPasskey, logout, passkeySupported, registerPasskey } from '../lib/passkey';
-import { disablePush, enablePush, pushStatus, type PushStatus } from '../lib/push';
+import { disablePush, enablePush, pushStatus, subscribeWith, type PushStatus } from '../lib/push';
 import type { EditionIndexEntry } from '../lib/types';
 import { formatDay } from '../lib/format';
-import { ALL_TOPICS, CATEGORIES, SECTIONS, TOPIC_CLASS, follows, toggleFollow } from '../lib/topics';
+import { CHANNELS, CHANNEL_CONFIG, TECH, WORLD, follows, toggleFollow, type Channel, type ChannelConfig } from '../lib/topics';
+import { dayHref } from '../lib/routes';
 
 
-export function Archive() {
+export function Archive({ channel = 'tech' }: { channel?: Channel }) {
   const [list, setList] = useState<EditionIndexEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    api.editions().then(setList).catch((e) => setError(e.message));
-  }, []);
+    api.editions(channel).then(setList).catch((e) => setError(e.message));
+  }, [channel]);
   if (error) return <div className="state">{error}</div>;
   if (!list) return <div className="state">正在加载…</div>;
   if (!list.length) return <div className="state">还没有往期。</div>;
   return (
     <section className="page">
-      <h1 className="page-title">往期</h1>
+      <h1 className="page-title">往期 · {CHANNEL_CONFIG[channel].name}</h1>
       <ol className="archive">
         {list.map((e) => (
           <li key={e.date}>
-            <a href={`#/day/${e.date}`}>
+            <a href={dayHref(channel, e.date)}>
               <span className="archive-date">{formatDay(e.date)}</span>
-              <span className="archive-headline">{e.headline ?? `${e.storyCount} 条新闻`}</span>
+              <span className="archive-headline">{e.headline ?? `${e.storyCount} ${CHANNEL_CONFIG[channel].storyUnit}`}</span>
             </a>
           </li>
         ))}
@@ -150,6 +151,15 @@ function Account() {
 function Push() {
   const [status, setStatus] = useState<PushStatus | null>(null);
   const { busy, message, run } = useAsyncAction();
+  const channels = useStore((s) => s.pushChannels);
+  const setChannels = useStore((s) => s.setPushChannels);
+  const toggleChannel = (c: Channel) => {
+    const next = channels.includes(c) ? channels.filter((x) => x !== c) : CHANNELS.filter((x) => x === c || channels.includes(x));
+    if (!next.length) return;
+    setChannels(next);
+    // 已经开启时，马上更新服务器上的订阅
+    if (status === 'on') void run(() => subscribeWith(next), '已更新');
+  };
   const refresh = () => pushStatus().then(setStatus);
   useEffect(() => {
     void refresh();
@@ -159,13 +169,23 @@ function Push() {
     unsupported: '这个浏览器不支持推送通知。',
     'needs-install': '在 iPhone 和 iPad 上，需要先用 Safari 的“分享 → 添加到主屏幕”安装，再从主屏幕打开，才能开启通知。',
     denied: '通知权限被关掉了，需要在浏览器或系统设置里重新允许。',
-    off: '每天早上新一期出来时提醒你。',
+    off: '每天早上新一期出来时提醒你。可以选要哪些版块的提醒。',
     on: '已开启。每天早上新一期出来时会收到通知。',
   };
   return (
     <section className="panel">
       <h2>每日提醒</h2>
       <p>{status ? text[status] : '正在检查…'}</p>
+      {(status === 'off' || status === 'on') && (
+        <div className="row" role="group" aria-label="提醒哪些版块">
+          {CHANNELS.map((c) => (
+            <label key={c} className="check">
+              <input type="checkbox" checked={channels.includes(c)} disabled={busy || (channels.length === 1 && channels.includes(c))} onChange={() => toggleChannel(c)} />
+              {CHANNEL_CONFIG[c].name}
+            </label>
+          ))}
+        </div>
+      )}
       {(status === 'off' || status === 'on') && (
         <div className="row">
           <button
@@ -199,12 +219,26 @@ const TOPIC_HINT: Record<string, string> = {
   'GitHub 热榜': '当天新增 star 最多的仓库',
 };
 
-function Categories() {
-  const followed = useStore((s) => s.categories);
-  const setCategories = useStore((s) => s.setCategories);
-  const count = followed?.length ?? ALL_TOPICS.length;
+const WORLD_HINT: Record<string, string> = {
+  国际: '外交、选举、各国政局',
+  中国: '国内政策与时政',
+  经济: '宏观数据、央行、贸易',
+  市场: '股市、汇率、黄金和原油',
+  冲突与安全: '战争、冲突、恐怖袭击',
+  能源与气候: '能源、极端天气、气候',
+  社会: '灾害、公共卫生、移民与社会事件',
+  其他: '归不进以上门类的新闻',
+  每日信息差: '影响普通人、但大多数人没注意到的信息',
+};
+
+function Categories({ cfg }: { cfg: ChannelConfig }) {
+  const world = cfg.id === 'world';
+  const followed = useStore((s) => (world ? s.worldTopics : s.categories));
+  const setFollowed = useStore((s) => (world ? s.setWorldTopics : s.setCategories));
+  const hints = world ? WORLD_HINT : TOPIC_HINT;
+  const count = followed?.length ?? cfg.allTopics.length;
   const set = (next: string[] | null) => {
-    setCategories(next);
+    setFollowed(next);
     void sync().catch(() => {});
   };
   const group = (title: string, topics: readonly string[]) => (
@@ -216,10 +250,10 @@ function Categories() {
           const last = on && count === 1;
           return (
             <li key={t}>
-              <label className={`topic ${TOPIC_CLASS[t] ?? ''}${on ? ' on' : ''}`}>
-                <input type="checkbox" checked={on} disabled={last} onChange={() => set(toggleFollow(followed, t))} />
+              <label className={`topic ${cfg.topicClass[t] ?? ''}${on ? ' on' : ''}`}>
+                <input type="checkbox" checked={on} disabled={last} onChange={() => set(toggleFollow(followed, t, cfg))} />
                 <span className="topic-name">{t}</span>
-                <span className="topic-hint">{TOPIC_HINT[t]}</span>
+                <span className="topic-hint">{hints[t]}</span>
               </label>
             </li>
           );
@@ -228,11 +262,11 @@ function Categories() {
     </div>
   );
   return (
-    <section className="panel" id="topics">
-      <h2>关注的门类</h2>
-      <p>只看勾选的门类。没勾选的不会出现在“今天”和往期里；至少要留一个。{followed === null ? '现在是全部关注。' : `已关注 ${count} 个。`}</p>
-      {group('新闻', CATEGORIES)}
-      {group('栏目', SECTIONS)}
+    <section className="panel" id={`topics-${cfg.id}`}>
+      <h2>关注的门类 · {cfg.name}</h2>
+      <p>只看勾选的门类。没勾选的不会出现在{cfg.name}版块的“今天”和往期里；至少要留一个。{followed === null ? '现在是全部关注。' : `已关注 ${count} 个。`}</p>
+      {group('新闻', cfg.categories)}
+      {group('栏目', cfg.sections)}
       {followed !== null && (
         <div className="row">
           <button className="btn quiet" onClick={() => set(null)}>
@@ -250,10 +284,17 @@ export function Me() {
       <h1 className="page-title">我的</h1>
       <Account />
       <Push />
-      <Categories />
+      <Categories cfg={TECH} />
+      <Categories cfg={WORLD} />
       <section className="panel about">
         <h2>关于</h2>
-        <p>每天北京时间早上 7 点前，从 IT之家、36氪、少数派、爱范儿、极客公园、钛媒体、虎嗅、The Verge、TechCrunch、Ars Technica、Engadget、9to5Mac、GSMArena、MIT Technology Review、Product Hunt 和 GitHub 抓取过去一天的报道，由 AI 挑出大事、合并重复报道并写中文摘要，再从当天全部报道里找出大多数人容易错过的信息差。</p>
+        <p>每天北京时间早上 7 点前，晨读从各家媒体抓取过去一天的报道，由 AI 挑出大事、合并重复报道、写中文摘要，再从当天全部报道里找出大多数人容易错过的信息差。</p>
+        <p>
+          <b>科技</b>：IT之家、36氪、少数派、爱范儿、极客公园、钛媒体、虎嗅、The Verge、TechCrunch、Ars Technica、Engadget、9to5Mac、GSMArena、MIT Technology Review，以及 Product Hunt 和 GitHub。
+        </p>
+        <p>
+          <b>世界</b>：BBC、半岛电视台、NPR、德国之声、France 24、CNBC、纽约时报、金融时报、南华早报、卫报，以及中国新闻网、法广中文、德国之声中文、BBC 中文、纽约时报中文网。来源立场各不相同，AI 被要求只陈述事实、注明各方说法来自谁，不加评论。
+        </p>
         {!API_BASE && <p className="msg error">这个版本没有配置服务器地址。</p>}
       </section>
     </section>

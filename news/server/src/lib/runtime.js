@@ -13,15 +13,16 @@ export function getStore(env = process.env) {
   return storePromise;
 }
 
-/** 生成今天这一期、保存、推送。返回一段摘要用于日志。 */
-export async function runDaily({ store, env = process.env, log = console, now = new Date() } = {}) {
+/** 生成某个版块今天这一期、保存、推送。返回一段摘要用于日志。 */
+export async function runDaily({ channel = 'tech', store, env = process.env, log = console, now = new Date() } = {}) {
   store ??= await getStore(env);
   const ai = createProvider(env);
-  const edition = await buildEdition({ ai, now, log });
+  const edition = await buildEdition({ ai, channel, now, log });
   await store.putEdition(edition);
   const push = await broadcast(store, edition, { env, log });
   const failedSources = edition.sourceStatus.filter((s) => !s.ok).map((s) => `${s.name}（${s.error}）`);
   return {
+    channel,
     date: edition.date,
     stories: edition.stories.length,
     products: edition.products.length,

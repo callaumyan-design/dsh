@@ -1,27 +1,34 @@
-// 每天北京时间 06:47 生成新一期（UTC 22:47）。也可以通过 POST /api/jobs/run-edition 手动触发。
+// 每天北京时间 06:47（UTC 22:47）生成新一期，每个版块各一期。也可以通过 POST /api/jobs/run-edition 手动触发。
+// 定时和手动都只往队列里放任务（每个版块一条），由队列触发的函数去跑：
+// 每个版块各有自己的 10 分钟时限，互不拖累；HTTP 请求也不用等（有 230 秒上限）。
 import { app, output } from '@azure/functions';
 import { runDaily } from '../lib/runtime.js';
+import { CHANNELS } from '../lib/sources/config.js';
 
 const runQueue = output.storageQueue({ queueName: 'run-edition', connection: 'AzureWebJobsStorage' });
-
-async function run(context, trigger) {
-  const summary = await runDaily({ log: { error: (m) => context.error(m), warn: (m) => context.warn(m) } });
-  context.log(`[${trigger}] 已生成 ${summary.date}：${JSON.stringify(summary)}`);
-}
+const jobs = (channels, trigger) => channels.map((channel) => ({ channel, trigger, requestedAt: new Date().toISOString() }));
 
 app.timer('daily', {
   schedule: '0 47 22 * * *',
-  handler: (timer, context) => run(context, 'timer'),
+  extraOutputs: [runQueue],
+  handler: (timer, context) => {
+    context.extraOutputs.set(runQueue, jobs(CHANNELS, 'timer'));
+  },
 });
 
-// 手动触发：放进队列后立即返回，由队列触发的函数慢慢跑（HTTP 请求有 230 秒上限）
 app.storageQueue('dailyFromQueue', {
   queueName: 'run-edition',
   connection: 'AzureWebJobsStorage',
-  handler: (msg, context) => run(context, 'manual'),
+  handler: async (msg, context) => {
+    const job = msg && typeof msg === 'object' ? msg : {};
+    const channel = CHANNELS.includes(job.channel) ? job.channel : 'tech';
+    const summary = await runDaily({ channel, log: { error: (m) => context.error(m), warn: (m) => context.warn(m) } });
+    context.log(`[${job.trigger ?? 'manual'}] 已生成 ${channel} ${summary.date}：${JSON.stringify(summary)}`);
+  },
 });
 
-// 手动触发：POST /api/jobs/run-edition?code=<函数密钥>。密钥在 Azure 门户 → 函数应用 → 应用密钥 里，或用
+// 手动触发：POST /api/jobs/run-edition?code=<函数密钥>[&channel=tech|world]，不写 channel 就两个版块都生成。
+// 密钥在 Azure 门户 → 函数应用 → 应用密钥 里，或用
 //   az functionapp keys list -g dsh-news -n dsh-news --query functionKeys.default -o tsv
 // 注意：路由不能以 admin/ 开头，那是 Functions 自己的管理接口
 app.http('runEdition', {
@@ -30,7 +37,10 @@ app.http('runEdition', {
   authLevel: 'function',
   extraOutputs: [runQueue],
   handler: async (request, context) => {
-    context.extraOutputs.set(runQueue, { requestedAt: new Date().toISOString() });
-    return { status: 202, jsonBody: { ok: true, message: '已开始生成，几分钟后刷新查看' } };
+    const asked = request.query.get('channel');
+    const channels = asked && asked !== 'all' ? CHANNELS.filter((c) => c === asked) : CHANNELS;
+    if (!channels.length) return { status: 400, jsonBody: { error: `不认识的版块：${asked}` } };
+    context.extraOutputs.set(runQueue, jobs(channels, 'manual'));
+    return { status: 202, jsonBody: { ok: true, channels, message: '已开始生成，几分钟后刷新查看' } };
   },
 });

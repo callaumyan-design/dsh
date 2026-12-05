@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_TOPICS, categoryOf, filterStories, toggleFollow, upgradeFollowed, TOPICS_VERSION } from './topics';
+import { ALL_TOPICS, categoryOf, filterStories, toggleFollow, upgradeFollowed, TOPICS_VERSION, WORLD } from './topics';
 import type { Story } from './types';
 
 const s = (id: string, category: string | null): Story => ({ id, title: id, summary: null, category, importance: null, image: null, publishedAt: null, sources: [] });
@@ -51,5 +51,16 @@ describe('门类', () => {
     expect(toggleFollow(off, '数码')).toBeNull();
     expect(toggleFollow(['AI'], 'AI')).toEqual(['AI']);
     expect(toggleFollow(['AI'], '数码')).toEqual(['数码', 'AI']);
+  });
+
+  it('世界版块：自己的门类，和科技版块互不影响', () => {
+    const world = [s('w1', '经济'), s('w2', '市场'), s('w3', '数码'), s('w4', null)];
+    const r = filterStories(world, null, null, WORLD);
+    expect([...r.counts]).toEqual([['经济', 1], ['市场', 1], ['其他', 2]]); // 科技门类在世界版块算“其他”
+    expect(categoryOf(s('x', '国际'), WORLD)).toBe('国际');
+    expect(categoryOf(s('x', '国际'))).toBe('其他'); // 科技版块不认识“国际”
+    expect(filterStories(world, ['市场'], null, WORLD).visible.map((x) => x.id)).toEqual(['w2']);
+    expect(toggleFollow(null, '市场', WORLD)).toEqual(WORLD.allTopics.filter((t) => t !== '市场'));
+    expect(upgradeFollowed(['经济'], 1, WORLD)).toEqual(['经济']);
   });
 });

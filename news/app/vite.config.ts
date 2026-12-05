@@ -16,9 +16,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       manifest: {
-        name: '科技晨读',
-        short_name: '科技晨读',
-        description: '每天早上一份数码与科技要闻，AI 中文摘要',
+        name: '晨读',
+        short_name: '晨读',
+        description: '每天早上一份科技和世界要闻，AI 中文摘要',
         lang: 'zh-CN',
         start_url: './',
         scope: './',

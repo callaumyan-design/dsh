@@ -2,7 +2,7 @@
   "name": "news-app",
   "private": true,
   "version": "1.0.0",
-  "description": "科技晨读：每日数码与科技要闻（PWA）",
+  "description": "晨读：每日科技与世界要闻（PWA）",
   "type": "module",
   "scripts": {
     "dev": "vite",

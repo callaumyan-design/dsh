@@ -14,7 +14,7 @@ self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
 // 新闻数据：优先联网，断网时用最近一次的缓存
 registerRoute(
-  ({ url, request }) => request.method === 'GET' && /\/api\/v1\/editions(\/|$)/.test(url.pathname),
+  ({ url, request }) => request.method === 'GET' && /\/api\/v1\/(world\/)?editions(\/|$)/.test(url.pathname),
   new NetworkFirst({ cacheName: 'editions', networkTimeoutSeconds: 6, plugins: [new ExpirationPlugin({ maxEntries: 40, maxAgeSeconds: 30 * 86400 })] }),
 );
 // 新闻配图
@@ -31,7 +31,7 @@ self.addEventListener('push', (event) => {
     data = { body: event.data?.text() };
   }
   event.waitUntil(
-    self.registration.showNotification(data.title || '科技晨读', {
+    self.registration.showNotification(data.title || '晨读', {
       body: data.body || '今天的科技新闻已更新',
       tag: data.tag,
       icon: 'icon-192.png',

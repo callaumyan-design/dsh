@@ -1,11 +1,11 @@
 // HTTP 接口。与 Azure Functions 无关的纯路由：handle(req) → { status, json?, headers? }，便于测试。
 //
-// 公开：
+// 公开（科技版块；世界版块在前面加 /world，如 /world/editions/latest）：
 //   GET  /editions/latest         最新一期
 //   GET  /editions                往期列表
 //   GET  /editions/{date}         某一天
 //   GET  /push/key                推送公钥
-//   POST /push/subscribe          订阅推送（不登录也可以）
+//   POST /push/subscribe          订阅推送（不登录也可以）{ subscription, channels?: ['tech','world'] }
 //   POST /push/unsubscribe
 // 通行密钥：
 //   POST /auth/register/options   { name }    登录状态下调用 = 给当前账号添加一把新密钥
@@ -15,7 +15,7 @@
 //   POST /auth/logout
 // 需要登录（Authorization: Bearer <token>）：
 //   GET  /me                      账号、偏好、已读
-//   PUT  /me/prefs                { categories?: string[], topicsVersion?: number }   关注的门类和栏目
+//   PUT  /me/prefs                { categories?, topicsVersion?, worldTopics?, worldTopicsVersion? }   各版块关注的门类和栏目
 //   POST /me/read                 { ids: [...] }
 //   GET  /me/bookmarks
 //   PUT  /me/bookmarks/{id}       { title, url, summary?, date?, category? }
@@ -28,6 +28,7 @@ import {
   verifyAuthenticationResponse,
 } from '@simplewebauthn/server';
 import { hashKey, mergeRead } from './store.js';
+import { CHANNELS } from './sources/config.js';
 
 const SESSION_DAYS = 180;
 const CHALLENGE_MINUTES = 5;
@@ -95,13 +96,13 @@ export function createApi({ store, env = process.env, webauthn } = {}) {
   }
 
   const routes = [
-    ['GET', /^\/editions\/latest$/, async () => {
-      const ed = await store.getLatestEdition();
+    ['GET', /^(?:\/(world))?\/editions\/latest$/, async (req, [ch]) => {
+      const ed = await store.getLatestEdition(ch ?? 'tech');
       return ed ? { json: ed, cache: 300 } : fail(404, '还没有任何一期');
     }],
-    ['GET', /^\/editions$/, async () => ({ json: await store.listEditions(90), cache: 300 })],
-    ['GET', /^\/editions\/(\d{4}-\d{2}-\d{2})$/, async (req, [date]) => {
-      const ed = await store.getEdition(date);
+    ['GET', /^(?:\/(world))?\/editions$/, async (req, [ch]) => ({ json: await store.listEditions(90, ch ?? 'tech'), cache: 300 })],
+    ['GET', /^(?:\/(world))?\/editions\/(\d{4}-\d{2}-\d{2})$/, async (req, [ch, date]) => {
+      const ed = await store.getEdition(date, ch ?? 'tech');
       return ed ? { json: ed, cache: 3600 } : fail(404, `没有 ${date} 这一期`);
     }],
 
@@ -110,7 +111,10 @@ export function createApi({ store, env = process.env, webauthn } = {}) {
       const sub = req.body?.subscription;
       if (!sub || typeof sub.endpoint !== 'string' || !/^https:\/\//.test(sub.endpoint) || !sub.keys?.p256dh || !sub.keys?.auth) fail(400, '推送订阅格式不对');
       const user = await currentUser(req, { required: false });
-      await store.putPush({ endpoint: sub.endpoint, keys: { p256dh: String(sub.keys.p256dh), auth: String(sub.keys.auth) }, userId: user?.id ?? null, createdAt: new Date().toISOString() });
+      // 想收到哪些版块的提醒；不传就两个版块都要
+      const channels = Array.isArray(req.body?.channels) ? CHANNELS.filter((c) => req.body.channels.includes(c)) : CHANNELS;
+      if (!channels.length) fail(400, '至少选一个版块');
+      await store.putPush({ endpoint: sub.endpoint, keys: { p256dh: String(sub.keys.p256dh), auth: String(sub.keys.auth) }, channels, userId: user?.id ?? null, createdAt: new Date().toISOString() });
       return { json: { ok: true } };
     }],
     ['POST', /^\/push\/unsubscribe$/, async (req) => {
@@ -210,6 +214,8 @@ export function createApi({ store, env = process.env, webauthn } = {}) {
       if (Array.isArray(b.categories)) prefs.categories = b.categories.filter((c) => typeof c === 'string').slice(0, 30).map((c) => c.slice(0, 20));
       // 存下这份列表时 App 的门类版本：以后新加的栏目，读取时据此补上（见 app/src/lib/topics.ts）
       if (Number.isInteger(b.topicsVersion) && b.topicsVersion > 0 && b.topicsVersion < 1000) prefs.topicsVersion = b.topicsVersion;
+      if (Array.isArray(b.worldTopics)) prefs.worldTopics = b.worldTopics.filter((c) => typeof c === 'string').slice(0, 30).map((c) => c.slice(0, 20));
+      if (Number.isInteger(b.worldTopicsVersion) && b.worldTopicsVersion > 0 && b.worldTopicsVersion < 1000) prefs.worldTopicsVersion = b.worldTopicsVersion;
       await store.putState(user.id, { ...state, prefs });
       return { json: { prefs } };
     }],
