@@ -1,6 +1,7 @@
 // 与服务器同步：先把本机的改动推上去，再拉回服务器上的完整数据。
 import { api, ApiError } from './api';
 import { useStore } from './store';
+import { TOPICS_VERSION, upgradeFollowed } from './topics';
 import type { Bookmark } from './types';
 
 let running: Promise<void> | null = null;
@@ -33,7 +34,7 @@ async function doSync() {
       ...p.put.map((id) => (local.has(id) ? api.putBookmark(token, local.get(id)!) : null)),
       ...p.del.map((id) => api.deleteBookmark(token, id)),
       p.read.length ? api.markRead(token, p.read) : null,
-      p.prefs ? api.putPrefs(token, { categories: useStore.getState().categories ?? [] }) : null,
+      p.prefs ? api.putPrefs(token, { categories: useStore.getState().categories ?? [], topicsVersion: TOPICS_VERSION }) : null,
     ]);
     // 推送成功：清掉已处理的部分（同步期间新产生的改动保留）
     useStore.setState((s) => ({
@@ -54,7 +55,8 @@ async function doSync() {
         user: me.user,
         bookmarks: merged,
         read: [...new Set([...s.read, ...me.read])].slice(-2000),
-        categories: s.pending.prefs ? s.categories : me.prefs.categories?.length ? me.prefs.categories : null,
+        // 服务器上存的列表可能来自旧版本（那时还没有后来新加的栏目），按它的版本补上
+        categories: s.pending.prefs ? s.categories : me.prefs.categories?.length ? upgradeFollowed(me.prefs.categories, me.prefs.topicsVersion ?? 2) : null,
         // 服务器上的设置是完整的关注列表（含栏目），空列表表示全部关注
       };
     });

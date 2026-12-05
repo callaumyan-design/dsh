@@ -194,6 +194,7 @@ const TOPIC_HINT: Record<string, string> = {
   科学与前沿: '航天、量子、生物医学、机器人',
   商业与政策: '融资并购、财报、监管与诉讼',
   其他: '归不进以上门类的新闻',
+  每日信息差: '大多数人想不到、容易错过的信息',
   今日新品: 'Product Hunt 当天的新产品',
   'GitHub 热榜': '当天新增 star 最多的仓库',
 };
@@ -252,7 +253,7 @@ export function Me() {
       <Categories />
       <section className="panel about">
         <h2>关于</h2>
-        <p>每天北京时间早上 7 点前，从 IT之家、36氪、少数派、爱范儿、极客公园、钛媒体、虎嗅、The Verge、TechCrunch、Ars Technica、Engadget、9to5Mac、GSMArena、MIT Technology Review、Product Hunt 和 GitHub 抓取过去一天的报道，由 AI 挑出大事、合并重复报道并写中文摘要。</p>
+        <p>每天北京时间早上 7 点前，从 IT之家、36氪、少数派、爱范儿、极客公园、钛媒体、虎嗅、The Verge、TechCrunch、Ars Technica、Engadget、9to5Mac、GSMArena、MIT Technology Review、Product Hunt 和 GitHub 抓取过去一天的报道，由 AI 挑出大事、合并重复报道并写中文摘要，再从当天全部报道里找出大多数人容易错过的信息差。</p>
         {!API_BASE && <p className="msg error">这个版本没有配置服务器地址。</p>}
       </section>
     </section>

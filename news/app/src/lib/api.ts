@@ -40,8 +40,8 @@ export const api = {
   loginVerify: (challengeId: string, response: unknown) => request<{ token: string; user: User }>('/auth/login/verify', { method: 'POST', body: { challengeId, response } }),
   logout: (token: string) => request('/auth/logout', { method: 'POST', body: {}, token }),
 
-  me: (token: string) => request<{ user: User; prefs: { categories?: string[] }; read: string[]; passkeys: number }>('/me', { token }),
-  putPrefs: (token: string, prefs: { categories?: string[] }) => request('/me/prefs', { method: 'PUT', body: prefs, token }),
+  me: (token: string) => request<{ user: User; prefs: { categories?: string[]; topicsVersion?: number }; read: string[]; passkeys: number }>('/me', { token }),
+  putPrefs: (token: string, prefs: { categories?: string[]; topicsVersion?: number }) => request('/me/prefs', { method: 'PUT', body: prefs, token }),
   markRead: (token: string, ids: string[]) => request('/me/read', { method: 'POST', body: { ids }, token }),
   bookmarks: (token: string) => request<Bookmark[]>('/me/bookmarks', { token }),
   putBookmark: (token: string, b: Bookmark) => request<Bookmark>(`/me/bookmarks/${encodeURIComponent(b.id)}`, { method: 'PUT', body: b, token }),

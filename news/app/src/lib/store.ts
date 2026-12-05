@@ -1,7 +1,8 @@
 // 本机状态（存在 localStorage）。登录后与服务器同步，没登录也能正常用。
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { Bookmark, Story, User } from './types';
+import type { Bookmark, Insight, Story, User } from './types';
+import { upgradeFollowed } from './topics';
 
 interface State {
   token: string | null;
@@ -16,6 +17,8 @@ interface State {
   setSession(token: string, user: User): void;
   clearSession(): void;
   toggleBookmark(story: Story, date: string | null): boolean;
+  /** 收藏或取消收藏任意条目（新闻、信息差），返回操作后是否已收藏 */
+  toggleSaved(entry: Bookmark): boolean;
   removeBookmark(id: string): void;
   markRead(id: string): void;
   setCategories(c: string[] | null): void;
@@ -35,6 +38,17 @@ export const toBookmark = (s: Story, date: string | null): Bookmark => ({
   savedAt: new Date().toISOString(),
 });
 
+export const insightToBookmark = (it: Insight, date: string | null): Bookmark => ({
+  id: it.id,
+  title: it.title,
+  url: it.sources[0]?.url ?? '',
+  summary: it.detail,
+  date,
+  category: '信息差',
+  source: [...new Set(it.sources.map((x) => x.name))].join('、'),
+  savedAt: new Date().toISOString(),
+});
+
 export const useStore = create<State>()(
   persist(
     (set, get) => ({
@@ -49,18 +63,21 @@ export const useStore = create<State>()(
       clearSession: () => set({ token: null, user: null, pending: emptyPending() }),
 
       toggleBookmark(story, date) {
+        return get().toggleSaved(toBookmark(story, date));
+      },
+      toggleSaved(entry) {
         const { bookmarks, pending, token } = get();
-        const exists = bookmarks.some((b) => b.id === story.id);
-        if (exists) {
+        const id = entry.id;
+        if (bookmarks.some((b) => b.id === id)) {
           set({
-            bookmarks: bookmarks.filter((b) => b.id !== story.id),
-            pending: token ? { ...pending, put: pending.put.filter((i) => i !== story.id), del: [...new Set([...pending.del, story.id])] } : pending,
+            bookmarks: bookmarks.filter((b) => b.id !== id),
+            pending: token ? { ...pending, put: pending.put.filter((i) => i !== id), del: [...new Set([...pending.del, id])] } : pending,
           });
           return false;
         }
         set({
-          bookmarks: [toBookmark(story, date), ...bookmarks],
-          pending: token ? { ...pending, del: pending.del.filter((i) => i !== story.id), put: [...new Set([...pending.put, story.id])] } : pending,
+          bookmarks: [entry, ...bookmarks],
+          pending: token ? { ...pending, del: pending.del.filter((i) => i !== id), put: [...new Set([...pending.put, id])] } : pending,
         });
         return true;
       },
@@ -83,10 +100,11 @@ export const useStore = create<State>()(
     }),
     {
       name: 'tech-morning',
-      version: 2,
+      version: 3,
+      // 旧版本存下的关注列表里没有后来新加的门类和栏目，补上（见 topics.ts）
       migrate: (persisted, version) => {
         const s = persisted as Partial<State>;
-        if (version < 2 && Array.isArray(s.categories)) s.categories = [...s.categories, '其他', '今日新品', 'GitHub 热榜'];
+        if (Array.isArray(s.categories)) s.categories = upgradeFollowed(s.categories, version);
         return s as State;
       },
     },

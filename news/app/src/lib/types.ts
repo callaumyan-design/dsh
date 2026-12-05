@@ -27,6 +27,16 @@ export interface Brief {
   repo?: { language: string | null; stars: number | null; starsToday: number | null };
 }
 
+/** 每日信息差：大多数人想不到、容易错过的信息 */
+export interface Insight {
+  id: string;
+  title: string;
+  detail: string | null;
+  audience: string | null;
+  kind: string | null;
+  sources: { name: string; url: string; title: string; lang: string }[];
+}
+
 export interface Edition {
   date: string;
   generatedAt: string;
@@ -35,6 +45,8 @@ export interface Edition {
   stories: Story[];
   products: Brief[];
   github: Brief[];
+  /** 旧的期没有这一栏 */
+  insights?: Insight[];
   sourceStatus: { id: string; name: string; ok: boolean; count: number; error?: string }[];
   aiErrors: { step: string; message: string }[];
   /** 事后补录的期：根据档案和各媒体的历史页面整理 */

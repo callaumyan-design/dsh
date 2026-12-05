@@ -1,9 +1,36 @@
-// 门类：新闻按门类筛选；“今日新品”和“GitHub 热榜”两个栏目也可以像门类一样关掉。
+// 门类：新闻按门类筛选；“每日信息差”“今日新品”“GitHub 热榜”三个栏目也可以像门类一样关掉。
 import type { Story } from './types';
 
 export const CATEGORIES = ['数码', 'AI', '互联网', '芯片与硬件', '开发者', '科学与前沿', '商业与政策', '其他'] as const;
-export const SECTIONS = ['今日新品', 'GitHub 热榜'] as const;
+export const SECTIONS = ['每日信息差', '今日新品', 'GitHub 热榜'] as const;
 export const ALL_TOPICS: string[] = [...CATEGORIES, ...SECTIONS];
+
+// 关注列表是“勾选了哪些”。以后新加的门类或栏目，在旧列表里自然没有，会被当成没勾选。
+// 所以每个版本新加了什么记在这里，读取旧版本存下的列表时自动补上（新东西默认关注）。
+export const TOPICS_VERSION = 3;
+const ADDED_IN: Record<number, string[]> = {
+  2: ['其他', '今日新品', 'GitHub 热榜'],
+  3: ['每日信息差'],
+};
+
+/** 把 fromVersion 时存下的关注列表升级到当前版本；全部都关注时返回 null */
+export function upgradeFollowed(list: string[] | null, fromVersion: number): string[] | null {
+  if (list === null) return null;
+  const next = new Set(list);
+  for (let v = fromVersion + 1; v <= TOPICS_VERSION; v++) for (const t of ADDED_IN[v] ?? []) next.add(t);
+  const known = ALL_TOPICS.filter((t) => next.has(t));
+  return known.length === ALL_TOPICS.length ? null : known;
+}
+
+/** 信息差的类型 → 样式 */
+export const INSIGHT_KIND_CLASS: Record<string, string> = {
+  机会: 'k-chance',
+  工具: 'k-tool',
+  政策: 'k-policy',
+  影响: 'k-impact',
+  避坑: 'k-warn',
+  冷知识: 'k-trivia',
+};
 
 export const TOPIC_CLASS: Record<string, string> = {
   数码: 'c-gadget',

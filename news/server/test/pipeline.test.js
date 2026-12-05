@@ -24,6 +24,7 @@ function fakeAi(handlers) {
       prompts.push(req);
       if (req.schema.required.includes('headline')) return handlers.select(req);
       if (req.schema.properties.stories) return handlers.summary(req);
+      if (req.schema.properties.items.items.properties.refs) return (handlers.insights ?? (() => ({ items: [] })))(req);
       return handlers.brief(req);
     },
   };
@@ -78,4 +79,49 @@ test('没有配置 AI', async () => {
   assert.equal(ed.ai, null);
   assert.equal(ed.stories.length, 4);
   assert.equal(ed.stories[0].sources[0].url, 'https://verge/a');
+});
+
+test('每日信息差：看全部资料，只保留有出处的，出处映射到原文', async () => {
+  const ai = fakeAi({
+    select: () => ({ headline: 'h', stories: [{ items: [0, 1], category: '数码', importance: 5 }] }),
+    summary: () => ({ stories: [{ key: '0', title: '苹果发布 M6', summary: '摘要' }] }),
+    brief: () => ({ items: [] }),
+    insights: () => ({
+      items: [
+        { title: '某笔记应用限时免费', detail: '事实。为什么。怎么用。', audience: '学生', kind: '机会', refs: [4, 4, 99] },
+        { title: '没有出处的不要', detail: 'x', audience: 'x', kind: '工具', refs: [] },
+        { title: '编号全无效的也不要', detail: 'x', audience: 'x', kind: '工具', refs: [-1, 100] },
+        { title: 'iPhone 18 曝光背后的供应链变化', detail: 'd', audience: '果粉', kind: '不存在的类型', refs: [2] },
+      ],
+    }),
+  });
+  const ed = await buildEdition({ ai, now, collectImpl });
+  assert.deepEqual(ed.insights.map((i) => i.title), ['某笔记应用限时免费', 'iPhone 18 曝光背后的供应链变化']);
+  const [a, b] = ed.insights;
+  assert.match(a.id, /^in-[\w-]{10}$/);
+  assert.deepEqual(a.sources, [{ name: 'Product Hunt', url: 'https://ph/notely', title: 'Notely', lang: 'en' }]); // 编号 4 是新品，重复和越界的编号去掉
+  assert.equal(a.kind, '机会');
+  assert.equal(b.kind, null);
+  assert.equal(b.sources[0].url, 'https://9to5/c');
+  // 提示词里有全部资料（含没入选的促销新闻），也告诉 AI 今天的头条是什么
+  const req = ai.prompts.find((p) => p.schema.properties.items?.items?.properties?.refs);
+  assert.match(req.prompt, /50% off headphones/);
+  assert.match(req.prompt, /今天的头条[\s\S]*苹果发布 M6/);
+  assert.match(req.prompt, /kind="GitHub 仓库"/);
+  assert.deepEqual(ed.aiErrors, []);
+});
+
+test('每日信息差：AI 出错时这一栏为空，并记录原因；没有 AI 时也为空', async () => {
+  const ai = fakeAi({
+    select: () => ({ headline: 'h', stories: [{ items: [0], category: '数码', importance: 5 }] }),
+    summary: () => ({ stories: [] }),
+    brief: () => ({ items: [] }),
+    insights: () => {
+      throw new Error('timeout');
+    },
+  });
+  const ed = await buildEdition({ ai, now, collectImpl, log: { error() {} } });
+  assert.deepEqual(ed.insights, []);
+  assert.deepEqual(ed.aiErrors, [{ step: 'insights', message: 'timeout' }]);
+  assert.deepEqual((await buildEdition({ ai: null, now, collectImpl })).insights, []);
 });

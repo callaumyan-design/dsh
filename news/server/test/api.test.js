@@ -123,6 +123,10 @@ test('同步：已读、偏好、收藏', async () => {
   assert.deepEqual((await call('GET', '/me', { token })).json.read, ['a', 'b', 'c']);
   await call('PUT', '/me/prefs', { token, body: { categories: ['数码', 'AI'] } });
   assert.deepEqual((await call('GET', '/me', { token })).json.prefs, { categories: ['数码', 'AI'] });
+  await call('PUT', '/me/prefs', { token, body: { categories: ['AI', '每日信息差'], topicsVersion: 3 } });
+  assert.deepEqual((await call('GET', '/me', { token })).json.prefs, { categories: ['AI', '每日信息差'], topicsVersion: 3 });
+  await call('PUT', '/me/prefs', { token, body: { topicsVersion: 'x' } }); // 不合法的版本号忽略
+  assert.equal((await call('GET', '/me', { token })).json.prefs.topicsVersion, 3);
 
   const bad = await call('PUT', '/me/bookmarks/s1', { token, body: { title: 't', url: 'javascript:alert(1)' } });
   assert.equal(bad.status, 400);

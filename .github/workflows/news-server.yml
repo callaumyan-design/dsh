@@ -84,7 +84,21 @@ jobs:
           [ "$code" = "200" ] || { echo "::error::接口没有响应（HTTP $code）"; exit 1; }
           key=$(az functionapp keys list -g "$RESOURCE_GROUP" -n "$APP_NAME" --query functionKeys.default -o tsv)
           echo "::add-mask::$key"
+          echo "TRIGGERED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
           status=$(curl -s -o /tmp/run.json -w '%{http_code}' -X POST "$base/jobs/run-edition?code=$key")
           cat /tmp/run.json; echo
           [ "$status" = "202" ] || { echo "::error::触发生成失败（HTTP $status）"; exit 1; }
           echo "已开始生成，几分钟后打开 https://callaumyan-design.github.io/dsh/news/ 查看"
+      - name: 等这一期生成完并检查
+        run: |
+          base="https://${APP_NAME}.azurewebsites.net/api/v1"
+          # 生成要调用好几次 AI，一般 2–6 分钟；最多等 12 分钟
+          for i in $(seq 1 48); do
+            sleep 15
+            curl -s "$base/editions/latest" > /tmp/latest.json || continue
+            if node -e 'const e = JSON.parse(require("fs").readFileSync("/tmp/latest.json", "utf8")); process.exit(e.generatedAt >= process.env.TRIGGERED_AT ? 0 : 1)' 2>/dev/null; then
+              node news/server/scripts/print-edition.js /tmp/latest.json
+              exit 0
+            fi
+          done
+          echo "::warning::12 分钟内没有等到新的一期，去 Application Insights 看日志"
