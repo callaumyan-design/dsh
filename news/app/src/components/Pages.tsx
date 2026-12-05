@@ -293,7 +293,7 @@ export function Me() {
           <b>科技</b>：IT之家、36氪、少数派、爱范儿、极客公园、钛媒体、虎嗅、The Verge、TechCrunch、Ars Technica、Engadget、9to5Mac、GSMArena、MIT Technology Review，以及 Product Hunt 和 GitHub。
         </p>
         <p>
-          <b>世界</b>：BBC、半岛电视台、NPR、德国之声、France 24、CNBC、纽约时报、金融时报、南华早报、卫报，以及中国新闻网、法广中文、德国之声中文、BBC 中文、纽约时报中文网。来源立场各不相同，AI 被要求只陈述事实、注明各方说法来自谁，不加评论。
+          <b>世界</b>：BBC、半岛电视台、NPR、德国之声、France 24、CNBC、纽约时报、金融时报、南华早报，以及中国新闻网、法广中文、德国之声中文、BBC 中文、纽约时报中文网。来源立场各不相同，AI 被要求只陈述事实、注明各方说法来自谁，不加评论。
         </p>
         {!API_BASE && <p className="msg error">这个版本没有配置服务器地址。</p>}
       </section>

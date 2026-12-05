@@ -1,4 +1,4 @@
-name: 科技晨读（设置 AI）
+name: 晨读（设置 AI）
 
 # 在 Actions 页面手动运行，改服务器用哪家 AI，改完立即给每个版块各生成一期，并检查 AI 是否正常。
 # 密钥放在仓库的 Secrets → Actions 里，名字叫 NEWS_AI_API_KEY；它只会被写进 Azure 的应用设置，不会出现在日志里。
