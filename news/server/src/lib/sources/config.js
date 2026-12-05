@@ -37,7 +37,7 @@ export const SOURCES = [
 
   // ===== 世界版块 =====
   // 2026-12 在 GitHub 的服务器上实测可用、每天都有更新的订阅源。立场不同的中英文媒体都有，方便 AI 交叉核对、标明各方说法。
-  // 没用上的：联合早报（订阅源已下线）、华尔街日报中文（要登录）、卫报国际（拒绝访问）、
+  // 没用上的：联合早报（订阅源已下线）、华尔街日报中文（要登录）、卫报（拒绝 Azure 服务器访问，返回 403）、
   // WSJ / 经济学人 / FT中文网 / 人民网（订阅源长期不更新）、日经亚洲（条目没有日期，没法按天筛选）。
   // 英文
   { id: 'bbc-world', name: 'BBC', url: 'https://feeds.bbci.co.uk/news/world/rss.xml', lang: 'en', section: 'news', channel: 'world', category: '国际' },
@@ -52,7 +52,6 @@ export const SOURCES = [
   { id: 'nyt-business', name: '纽约时报商业', url: 'https://rss.nytimes.com/services/xml/rss/nyt/Business.xml', lang: 'en', section: 'news', channel: 'world', category: '经济' },
   { id: 'ft-world', name: '金融时报', url: 'https://www.ft.com/world?format=rss', lang: 'en', section: 'news', channel: 'world', category: '国际' },
   { id: 'scmp-china', name: '南华早报', url: 'https://www.scmp.com/rss/4/feed', lang: 'en', section: 'news', channel: 'world', category: '中国' },
-  { id: 'guardian-business', name: '卫报商业', url: 'https://www.theguardian.com/uk/business/rss', lang: 'en', section: 'news', channel: 'world', category: '经济' },
   // 中文
   { id: 'chinanews', name: '中国新闻网', url: 'https://www.chinanews.com.cn/rss/scroll-news.xml', lang: 'zh', section: 'news', channel: 'world', category: '中国' },
   { id: 'rfi-zh', name: '法广中文', url: 'https://www.rfi.fr/cn/rss', lang: 'zh', section: 'news', channel: 'world', category: '国际' },

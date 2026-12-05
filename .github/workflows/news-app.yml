@@ -1,4 +1,4 @@
-name: 科技晨读（App）
+name: 晨读（App）
 
 # 构建新闻 App。仓库 Secrets 里有 CLOUDFLARE_API_TOKEN 时，推到 main 会发布到 https://news.callaum.com/（Cloudflare Worker `news`）；
 # 没有时只测试构建。也可以在本地运行 news/app/deploy-cloudflare.mjs 发布。
