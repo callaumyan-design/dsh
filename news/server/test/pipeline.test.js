@@ -30,6 +30,34 @@ function fakeAi(handlers) {
   };
 }
 
+test('记下哪些步骤由备用 AI 完成', async () => {
+  const base = fakeAi({
+    select: () => ({ headline: '苹果 M6 发布', stories: [{ items: [0, 1], category: '数码', importance: 5 }] }),
+    summary: () => ({ stories: [{ key: '0', title: '苹果发布 M6', summary: '摘要' }] }),
+    brief: () => ({ items: [] }),
+    insights: () => ({ items: [{ title: '一条信息差', detail: 'd', audience: 'a', kind: '工具', refs: [0] }] }),
+  });
+  // 假装主 AI 在信息差这一步被内容审核拒绝，由备用 AI 完成
+  const ai = {
+    name: 'openai',
+    model: 'gemini',
+    fallback: { name: 'openai', model: 'deepseek' },
+    async generateJson(req, opts) {
+      const out = await base.generateJson(req);
+      if (req.schema.properties.items?.items?.properties?.refs) opts?.onFallback?.(new Error('HTTP 400 Content Exists Risk'));
+      return out;
+    },
+  };
+  const ed = await buildEdition({ ai, now, collectImpl });
+  assert.deepEqual(ed.ai, {
+    provider: 'openai',
+    model: 'gemini',
+    fallback: { provider: 'openai', model: 'deepseek', steps: ['insights'], errors: [{ step: 'insights', message: 'HTTP 400 Content Exists Risk' }] },
+  });
+  assert.equal(ed.insights.length, 1);
+  assert.deepEqual(ed.aiErrors, []);
+});
+
 test('北京时间日期', () => {
   assert.equal(editionDate(now), '2026-11-21');
 });

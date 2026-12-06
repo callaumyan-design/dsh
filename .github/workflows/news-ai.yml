@@ -1,7 +1,9 @@
 name: 晨读（设置 AI）
 
-# 在 Actions 页面手动运行，改服务器用哪家 AI。先用新设置试调一次 AI，不能用就什么都不改；
-# 改完立即给每个版块各生成一期，并检查 AI 是否正常。
+# 在 Actions 页面手动运行，改服务器上的 AI。先用新设置试调一次 AI，不能用就什么都不改；
+# 改完立即在服务器上给每个版块各生成一期（会覆盖今天的），并检查 AI 是否正常。
+# 服务器上的 AI 现在是备用：每天的新一期由“晨读（每天生成）”用 Gemini 生成，Gemini 出错的步骤、
+# 服务器 07:30 的保底生成、部署后的检查用这里设的 AI。服务器在 Azure 香港，Gemini 不对香港开放，不能填在这里。
 # 密钥放在仓库的 Secrets → Actions 里，名字叫 NEWS_AI_API_KEY；它只会被写进 Azure 的应用设置，不会出现在日志里。
 # 默认值是 DeepSeek（deepseek-flash，关掉思考模式）。换别家时按 news/README.md 的“换用任何 AI”填，extra_body 按那家的文档填或清空。
 on:
@@ -66,6 +68,10 @@ jobs:
           AI_EXTRA_BODY: ${{ inputs.extra_body }}
           AI_API_KEY: ${{ secrets.NEWS_AI_API_KEY }}
         run: |
+          case "$AI_BASE_URL" in *generativelanguage.googleapis.com*)
+            echo "::error::服务器在 Azure 香港，Gemini 不对香港开放，不能设成服务器上的 AI。Gemini 在“晨读（每天生成）”里当主 AI，见 news/README.md"
+            exit 1;;
+          esac
           if [ -z "$AI_API_KEY" ] && [ "$AI_PROVIDER" != "none" ]; then
             echo "::warning::仓库 Secrets 里没有 NEWS_AI_API_KEY，没法先试，直接改设置"
             exit 0

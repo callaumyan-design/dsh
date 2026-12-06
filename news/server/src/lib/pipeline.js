@@ -15,6 +15,13 @@ const SUMMARY_BATCH = 10;
 const BRIEF_LIMIT = 10;
 
 /** 北京时间的日期，如 2026-11-20。 */
+const fallbackInfo = (ai, used) => ({
+  provider: ai.fallback?.name ?? null,
+  model: ai.fallback?.model ?? null,
+  steps: [...new Set(used.map((u) => u.step))],
+  errors: used,
+});
+
 export function editionDate(now = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }
@@ -220,7 +227,14 @@ async function briefs(ai, items) {
  * 生成一期。
  * @param {{ai: import('./ai/index.js').Provider | null, channel?: 'tech'|'world', now?: Date, collectImpl?: typeof collect, log?: Console}} opts
  */
-export async function buildEdition({ ai, channel = 'tech', now = new Date(), collectImpl = collect, log = console } = {}) {
+export async function buildEdition({ ai: baseAi, channel = 'tech', now = new Date(), collectImpl = collect, log = console } = {}) {
+  // 配了备用 AI 时，记下哪些步骤是主 AI 出错、由备用 AI 完成的，以及主 AI 出了什么错
+  let step = null;
+  const fellBack = [];
+  const ai = baseAi && {
+    ...baseAi,
+    generateJson: (req) => baseAi.generateJson(req, { onFallback: (err) => fellBack.push({ step, message: err.message }) }),
+  };
   const { items, status } = await collectImpl({ now, sources: sourcesFor(channel) });
   const news = items
     .filter((i) => i.section === 'news')
@@ -234,6 +248,7 @@ export async function buildEdition({ ai, channel = 'tech', now = new Date(), col
   let stories = null;
   let aiPicked = false;
   if (ai && news.length) {
+    step = 'news';
     try {
       const picked = await selectStories(ai, news, channel);
       headline = picked.headline;
@@ -265,6 +280,7 @@ export async function buildEdition({ ai, channel = 'tech', now = new Date(), col
   let productList = products.map(rawBrief);
   let githubList = github.map(rawBrief);
   if (ai && (products.length || github.length)) {
+    step = 'briefs';
     try {
       const texts = await briefs(ai, [...products, ...github]);
       const apply = (b) => {
@@ -282,6 +298,7 @@ export async function buildEdition({ ai, channel = 'tech', now = new Date(), col
   // 每日信息差：看全部资料，而不只是入选的大事
   let insights = [];
   if (ai && (news.length || products.length || github.length)) {
+    step = 'insights';
     try {
       insights = await findInsights(ai, { channel, news, products, github, headlines: aiPicked ? stories.slice(0, 8).map((s) => s.title) : [] });
     } catch (err) {
@@ -294,7 +311,7 @@ export async function buildEdition({ ai, channel = 'tech', now = new Date(), col
     channel,
     date: editionDate(now),
     generatedAt: now.toISOString(),
-    ai: ai ? { provider: ai.name, model: ai.model } : null,
+    ai: baseAi ? { provider: baseAi.name, model: baseAi.model, ...(fellBack.length ? { fallback: fallbackInfo(baseAi, fellBack) } : {}) } : null,
     headline,
     stories,
     products: productList,

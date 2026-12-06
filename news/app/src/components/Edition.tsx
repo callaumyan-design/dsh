@@ -121,7 +121,10 @@ export function EditionView({ date, channel = 'tech' }: { date: string | null; c
           生成于 {new Date(edition.generatedAt).toLocaleString('zh-CN', { hour12: false })}，共 {edition.sourceStatus.filter((s) => s.ok).length}/{edition.sourceStatus.length} 个来源可用。
         </p>
         {edition.ai ? (
-          <p>标题、摘要、门类和每日信息差由 AI（{edition.ai.model}）根据各媒体的报道生成，可能有疏漏，以原文为准。</p>
+          <p>
+            标题、摘要、门类和每日信息差由 AI（{edition.ai.model}
+            {edition.ai.fallback?.model && `，部分由 ${edition.ai.fallback.model} 完成`}）根据各媒体的报道生成，可能有疏漏，以原文为准。
+          </p>
         ) : (
           <p>今天没有使用 AI：显示的是各媒体的原标题，门类按关键词自动归类。</p>
         )}

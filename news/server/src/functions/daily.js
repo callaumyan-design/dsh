@@ -1,4 +1,6 @@
-// 每天北京时间 06:47（UTC 22:47）生成新一期，每个版块各一期。也可以通过 POST /api/jobs/run-edition 手动触发。
+// 每天的新一期由 GitHub Actions 的“晨读（每天生成）”在北京时间 06:47 生成（主 AI 是 Gemini，而服务器在 Azure 香港，用不了 Gemini）。
+// 这里是保底：北京时间 07:30（UTC 23:30）检查每个版块，今天还没有的就用服务器上设置的 AI 生成并推送。
+// 也可以通过 POST /api/jobs/run-edition 手动触发（不管今天有没有，都重新生成）。
 // 定时和手动都只往队列里放任务（每个版块一条），由队列触发的函数去跑：
 // 每个版块各有自己的 10 分钟时限，互不拖累；HTTP 请求也不用等（有 230 秒上限）。
 import { app, output } from '@azure/functions';
@@ -9,7 +11,7 @@ const runQueue = output.storageQueue({ queueName: 'run-edition', connection: 'Az
 const jobs = (channels, trigger) => channels.map((channel) => ({ channel, trigger, requestedAt: new Date().toISOString() }));
 
 app.timer('daily', {
-  schedule: '0 47 22 * * *',
+  schedule: '0 30 23 * * *',
   extraOutputs: [runQueue],
   handler: (timer, context) => {
     context.extraOutputs.set(runQueue, jobs(CHANNELS, 'timer'));
@@ -22,8 +24,10 @@ app.storageQueue('dailyFromQueue', {
   handler: async (msg, context) => {
     const job = msg && typeof msg === 'object' ? msg : {};
     const channel = CHANNELS.includes(job.channel) ? job.channel : 'tech';
-    const summary = await runDaily({ channel, log: { error: (m) => context.error(m), warn: (m) => context.warn(m) } });
-    context.log(`[${job.trigger ?? 'manual'}] 已生成 ${channel} ${summary.date}：${JSON.stringify(summary)}`);
+    const onlyIfMissing = job.trigger === 'timer';
+    const summary = await runDaily({ channel, onlyIfMissing, log: { error: (m) => context.error(m), warn: (m) => context.warn(m) } });
+    if (summary.skipped) context.log(`[timer] ${channel} ${summary.date} 已经有了，不用补`);
+    else context.log(`[${job.trigger ?? 'manual'}] 已生成 ${channel} ${summary.date}：${JSON.stringify(summary)}`);
   },
 });
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createProvider, extractJson } from '../src/lib/ai/index.js';
+import { createProvider, extractJson, fallbackEnv, withFallback } from '../src/lib/ai/index.js';
 import { anthropicProvider } from '../src/lib/ai/anthropic.js';
 import { openaiProvider } from '../src/lib/ai/openai.js';
 import { customProvider } from '../src/lib/ai/custom.js';
@@ -148,6 +148,45 @@ test('OpenAI 兼容接口：被内容审核误拦、接口繁忙时重试', asyn
   const bad = openaiProvider({ AI_MODEL: 'm' }, { sleep, fetchImpl: async () => { n++; return new Response('nope', { status: 401 }); } });
   await assert.rejects(bad.generateJson({ system: 's', prompt: 'p', schema }), (err) => /HTTP 401：nope$/.test(err.message));
   assert.equal(n, 1);
+});
+
+test('备用 AI：主 AI 出错时同一个请求改发给备用 AI', async () => {
+  const ok = (model, value) => ({ name: 'openai', model, generateJson: async () => value });
+  const bad = (model, message) => ({ name: 'openai', model, generateJson: async () => { throw new Error(message); } });
+  const used = [];
+  const onFallback = (err) => used.push(err.message);
+
+  const ai = withFallback(bad('gemini', 'User location is not supported'), ok('deepseek', { a: 1 }));
+  assert.equal(ai.model, 'gemini');
+  assert.deepEqual(ai.fallback, { name: 'openai', model: 'deepseek' });
+  assert.deepEqual(await ai.generateJson({ system: 's', prompt: 'p', schema }, { onFallback }), { a: 1 });
+  assert.deepEqual(used, ['User location is not supported']);
+
+  // 主 AI 正常时不碰备用 AI
+  used.length = 0;
+  assert.deepEqual(await withFallback(ok('gemini', { a: 2 }), bad('deepseek', 'x')).generateJson({}, { onFallback }), { a: 2 });
+  assert.deepEqual(used, []);
+
+  // 两个都失败：两边的原因都写上
+  await assert.rejects(withFallback(bad('gemini', '额度用完'), bad('deepseek', 'Content Exists Risk')).generateJson({}, { onFallback }), /额度用完；备用 AI（deepseek）也失败了：Content Exists Risk/);
+  assert.deepEqual(used, []);
+});
+
+test('备用 AI：用 AI_FALLBACK_ 开头的环境变量配置', () => {
+  assert.equal(fallbackEnv({ AI_PROVIDER: 'openai', AI_MODEL: 'm' }), null);
+  assert.deepEqual(fallbackEnv({ AI_MODEL: 'gemini', AI_FALLBACK_PROVIDER: 'openai', AI_FALLBACK_MODEL: 'deepseek-flash', AI_FALLBACK_API_KEY: 'k' }), {
+    AI_PROVIDER: 'openai',
+    AI_MODEL: 'deepseek-flash',
+    AI_API_KEY: 'k',
+  });
+  const ai = createProvider({ AI_PROVIDER: 'openai', AI_MODEL: 'gemini-3.8-flash', AI_FALLBACK_PROVIDER: 'openai', AI_FALLBACK_MODEL: 'deepseek-flash', AI_FALLBACK_EXTRA_BODY: '{"thinking":{"type":"disabled"}}' });
+  assert.equal(ai.model, 'gemini-3.8-flash');
+  assert.deepEqual(ai.fallback, { name: 'openai', model: 'deepseek-flash' });
+  // 只配了备用 AI：直接用它；备用 AI 设成 none：等于没有
+  assert.equal(createProvider({ AI_FALLBACK_PROVIDER: 'openai', AI_FALLBACK_MODEL: 'deepseek-flash' }).model, 'deepseek-flash');
+  assert.equal(createProvider({ AI_PROVIDER: 'openai', AI_MODEL: 'm', AI_FALLBACK_PROVIDER: 'none' }).fallback, undefined);
+  // 备用 AI 的设置写错了也会报出来
+  assert.throws(() => createProvider({ AI_PROVIDER: 'openai', AI_MODEL: 'm', AI_FALLBACK_PROVIDER: 'openai' }), /AI_MODEL/);
 });
 
 test('自定义接口', async () => {
