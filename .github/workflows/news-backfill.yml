@@ -60,7 +60,7 @@ jobs:
           az functionapp config appsettings list -g "$RESOURCE_GROUP" -n "$APP_NAME" -o json > /tmp/settings.json
           node -e '
             const fs = require("fs");
-            const want = ["AzureWebJobsStorage","AI_PROVIDER","AI_MODEL","AI_BASE_URL","AI_API_KEY","AI_AUTH_HEADER","AI_JSON_MODE","AI_MAX_TOKENS"];
+            const want = ["AzureWebJobsStorage","AI_PROVIDER","AI_MODEL","AI_BASE_URL","AI_API_KEY","AI_AUTH_HEADER","AI_JSON_MODE","AI_MAX_TOKENS","AI_EXTRA_BODY"];
             for (const { name, value } of JSON.parse(fs.readFileSync("/tmp/settings.json", "utf8"))) {
               if (!want.includes(name) || !value) continue;
               if (/Storage|KEY/.test(name)) console.log(`::add-mask::${value}`);

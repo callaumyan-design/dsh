@@ -1,8 +1,9 @@
 name: 晨读（设置 AI）
 
-# 在 Actions 页面手动运行，改服务器用哪家 AI，改完立即给每个版块各生成一期，并检查 AI 是否正常。
+# 在 Actions 页面手动运行，改服务器用哪家 AI。先用新设置试调一次 AI，不能用就什么都不改；
+# 改完立即给每个版块各生成一期，并检查 AI 是否正常。
 # 密钥放在仓库的 Secrets → Actions 里，名字叫 NEWS_AI_API_KEY；它只会被写进 Azure 的应用设置，不会出现在日志里。
-# 默认值是 DeepSeek。换别家时按 news/README.md 的“换用任何 AI”填。
+# 默认值是 DeepSeek（deepseek-flash，关掉思考模式）。换别家时按 news/README.md 的“换用任何 AI”填，extra_body 按那家的文档填或清空。
 on:
   workflow_dispatch:
     inputs:
@@ -14,12 +15,16 @@ on:
         default: https://api.deepseek.com/v1
         required: false
       model:
-        description: 'AI_MODEL'
-        default: deepseek-chat
+        description: 'AI_MODEL（DeepSeek：deepseek-flash 便宜快，deepseek-v4-pro 更强）'
+        default: deepseek-flash
         required: false
       max_tokens:
-        description: 'AI_MAX_TOKENS（DeepSeek 填 8192；不限制就留空）'
-        default: '8192'
+        description: 'AI_MAX_TOKENS（每次最多输出多少 token；留空用程序默认的 16000）'
+        default: ''
+        required: false
+      extra_body:
+        description: 'AI_EXTRA_BODY（请求里额外带的参数，JSON 对象；默认是关掉 DeepSeek 的思考模式，换别家时清空）'
+        default: '{"thinking":{"type":"disabled"}}'
         required: false
 
 permissions:
@@ -42,7 +47,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: news/server/scripts
+          sparse-checkout: news/server
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: news/server/package-lock.json
+      - name: 安装依赖
+        working-directory: news/server
+        run: npm ci --omit=dev
+      - name: 先用新设置试调一次 AI
+        working-directory: news/server
+        env:
+          AI_PROVIDER: ${{ inputs.provider }}
+          AI_BASE_URL: ${{ inputs.base_url }}
+          AI_MODEL: ${{ inputs.model }}
+          AI_MAX_TOKENS: ${{ inputs.max_tokens }}
+          AI_EXTRA_BODY: ${{ inputs.extra_body }}
+          AI_API_KEY: ${{ secrets.NEWS_AI_API_KEY }}
+        run: |
+          if [ -z "$AI_API_KEY" ] && [ "$AI_PROVIDER" != "none" ]; then
+            echo "::warning::仓库 Secrets 里没有 NEWS_AI_API_KEY，没法先试，直接改设置"
+            exit 0
+          fi
+          node scripts/check-ai.js
       - uses: azure/login@v2
         with:
           client-id: ${{ env.AZURE_CLIENT_ID }}
@@ -54,10 +82,11 @@ jobs:
           BASE_URL: ${{ inputs.base_url }}
           MODEL: ${{ inputs.model }}
           MAX_TOKENS: ${{ inputs.max_tokens }}
+          EXTRA_BODY: ${{ inputs.extra_body }}
           KEY: ${{ secrets.NEWS_AI_API_KEY }}
         run: |
           case "$PROVIDER" in anthropic|openai|custom|none) ;; *) echo "::error::provider 只能是 anthropic、openai、custom、none"; exit 1;; esac
-          settings=("AI_PROVIDER=$PROVIDER" "AI_BASE_URL=$BASE_URL" "AI_MODEL=$MODEL" "AI_MAX_TOKENS=$MAX_TOKENS")
+          settings=("AI_PROVIDER=$PROVIDER" "AI_BASE_URL=$BASE_URL" "AI_MODEL=$MODEL" "AI_MAX_TOKENS=$MAX_TOKENS" "AI_EXTRA_BODY=$EXTRA_BODY")
           if [ -n "$KEY" ]; then
             settings+=("AI_API_KEY=$KEY")
             echo "密钥：已从 NEWS_AI_API_KEY 写入"
@@ -66,7 +95,7 @@ jobs:
           fi
           # 输出里会带着所有设置的值，所以不打印
           az functionapp config appsettings set -g "$RESOURCE_GROUP" -n "$APP_NAME" --settings "${settings[@]}" > /dev/null
-          echo "已设置：AI_PROVIDER=$PROVIDER AI_BASE_URL=$BASE_URL AI_MODEL=$MODEL AI_MAX_TOKENS=$MAX_TOKENS"
+          echo "已设置：AI_PROVIDER=$PROVIDER AI_BASE_URL=$BASE_URL AI_MODEL=$MODEL AI_MAX_TOKENS=$MAX_TOKENS AI_EXTRA_BODY=$EXTRA_BODY"
       - name: 生成一期
         run: |
           base="https://${APP_NAME}.azurewebsites.net/api"
