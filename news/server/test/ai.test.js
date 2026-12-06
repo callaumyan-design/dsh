@@ -117,6 +117,39 @@ test('OpenAI 兼容接口：返回的 JSON 不合法时重新请求', async () =
   await assert.rejects(ai.generateJson({ system: 's', prompt: 'p', schema }), /连续 3 次/);
 });
 
+test('OpenAI 兼容接口：被内容审核误拦、接口繁忙时重试', async () => {
+  const waits = [];
+  const sleep = async (ms) => { waits.push(ms); };
+  const ok = () => Response.json({ choices: [{ finish_reason: 'stop', message: { content: '{"a":2}' } }] });
+  const risk = () => Response.json({ error: { message: 'Content Exists Risk (request_id: x)', type: 'invalid_request_error' } }, { status: 400 });
+
+  // DeepSeek 拦了两次，第三次放行
+  let n = 0;
+  const ds = openaiProvider({ AI_MODEL: 'deepseek-chat' }, { sleep, fetchImpl: async () => (++n <= 2 ? risk() : ok()) });
+  assert.deepEqual(await ds.generateJson({ system: 's', prompt: 'p', schema }), { a: 2 });
+  assert.equal(n, 3);
+  assert.deepEqual(waits, [5000, 10000]);
+
+  // 一直被拦：一共请求 4 次后放弃，报错里写明
+  n = 0;
+  const always = openaiProvider({ AI_MODEL: 'm' }, { sleep, fetchImpl: async () => { n++; return risk(); } });
+  await assert.rejects(always.generateJson({ system: 's', prompt: 'p', schema }), /HTTP 400：.*Content Exists Risk.*重试 3 次后仍被内容审核拦下/);
+  assert.equal(n, 4);
+
+  // 接口繁忙（503）、输出被过滤（finish_reason=content_filter）也重试
+  n = 0;
+  const filtered = () => Response.json({ choices: [{ finish_reason: 'content_filter', message: { content: '' } }] });
+  const busy = openaiProvider({ AI_MODEL: 'm' }, { sleep, fetchImpl: async () => (++n === 1 ? new Response('busy', { status: 503 }) : n === 2 ? filtered() : ok()) });
+  assert.deepEqual(await busy.generateJson({ system: 's', prompt: 'p', schema }), { a: 2 });
+  assert.equal(n, 3);
+
+  // 其他错误（比如密钥不对）不重试
+  n = 0;
+  const bad = openaiProvider({ AI_MODEL: 'm' }, { sleep, fetchImpl: async () => { n++; return new Response('nope', { status: 401 }); } });
+  await assert.rejects(bad.generateJson({ system: 's', prompt: 'p', schema }), (err) => /HTTP 401：nope$/.test(err.message));
+  assert.equal(n, 1);
+});
+
 test('自定义接口', async () => {
   let sent;
   const fetchImpl = async (url, init) => { sent = { url, body: JSON.parse(init.body) }; return Response.json({ result: { a: 9 } }); };
