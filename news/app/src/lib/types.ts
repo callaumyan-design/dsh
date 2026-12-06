@@ -40,7 +40,8 @@ export interface Insight {
 export interface Edition {
   date: string;
   generatedAt: string;
-  ai: { provider: string; model: string } | null;
+  /** fallback：主 AI 出错时，哪些步骤改由备用 AI 完成 */
+  ai: { provider: string; model: string; fallback?: { provider: string | null; model: string | null; steps: string[] } } | null;
   headline: string | null;
   stories: Story[];
   products: Brief[];

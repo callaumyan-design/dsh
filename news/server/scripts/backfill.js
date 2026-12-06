@@ -43,7 +43,7 @@ const { items: pool, report } = await collectHistory({ from, to, sources: source
 console.log(`共 ${pool.length} 条`);
 
 const ai = dryRun ? null : createProvider(process.env);
-if (!dryRun) console.log(ai ? `AI：${ai.name} / ${ai.model}` : '没有配置 AI：显示原标题，门类按关键词归类');
+if (!dryRun) console.log(ai ? `AI：${ai.model}${ai.fallback ? `，备用 ${ai.fallback.model}` : ''}` : '没有配置 AI：显示原标题，门类按关键词归类');
 
 let failed = 0;
 for (const date of todo) {
@@ -68,7 +68,9 @@ for (const date of todo) {
     edition.generatedAt = new Date().toISOString();
     edition.backfilled = { coversFrom: win.start.toISOString(), coversTo: win.end.toISOString() };
     await store.putEdition(edition);
-    console.log(`  ✓ 已写入：${edition.stories.length} 条新闻${edition.headline ? `，${edition.headline}` : ''}${edition.aiErrors.length ? `；AI 出错 ${JSON.stringify(edition.aiErrors)}` : ''}`);
+    const fb = edition.ai?.fallback;
+    const fbNote = fb ? `；${fb.steps.join('、')} 由备用 ${fb.model} 完成（主 AI：${fb.errors[0].message.slice(0, 160)}）` : '';
+    console.log(`  ✓ 已写入：${edition.stories.length} 条新闻${edition.headline ? `，${edition.headline}` : ''}${fbNote}${edition.aiErrors.length ? `；AI 出错 ${JSON.stringify(edition.aiErrors)}` : ''}`);
   } catch (e) {
     failed++;
     console.log(`  ✗ ${e.message}`);

@@ -288,7 +288,7 @@ export function Me() {
       <Categories cfg={WORLD} />
       <section className="panel about">
         <h2>关于</h2>
-        <p>每天北京时间早上 7 点前，晨读从各家媒体抓取过去一天的报道，由 AI 挑出大事、合并重复报道、写中文摘要，再从当天全部报道里找出大多数人容易错过的信息差。</p>
+        <p>每天北京时间早上 7 点左右，晨读从各家媒体抓取过去一天的报道，由 AI 挑出大事、合并重复报道、写中文摘要，再从当天全部报道里找出大多数人容易错过的信息差。</p>
         <p>
           <b>科技</b>：IT之家、36氪、少数派、爱范儿、极客公园、钛媒体、虎嗅、The Verge、TechCrunch、Ars Technica、Engadget、9to5Mac、GSMArena、MIT Technology Review，以及 Product Hunt 和 GitHub。
         </p>

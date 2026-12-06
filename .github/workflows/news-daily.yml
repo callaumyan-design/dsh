@@ -1,0 +1,78 @@
+name: 晨读（每天生成）
+
+# 每天北京时间 06:47 生成科技、世界两个版块的新一期，保存后给开启了提醒的设备推送。
+# 在 GitHub 上生成，是因为主 AI 用 Gemini，而服务器在 Azure 香港，Gemini 不对香港开放（GitHub 的机器在美国）。
+#   主 AI：Gemini。密钥放在仓库 Secrets 的 NEWS_GEMINI_API_KEY；
+#          换模型就在仓库 Settings → Secrets and variables → Actions → Variables 里加 NEWS_GEMINI_MODEL（默认 gemini-3.8-flash）。
+#   备用 AI：服务器上设置的 AI（现在是 DeepSeek，用“晨读（设置 AI）”改）。Gemini 出错或被拒的步骤交给它。
+#   没有 NEWS_GEMINI_API_KEY 时只用服务器上设置的 AI。
+# GitHub 的定时任务偶尔会晚到甚至跳过，所以服务器 07:30 还会检查一次：哪个版块今天还没有，就自己用服务器上的 AI 补一期。
+on:
+  schedule:
+    - cron: '47 22 * * *'
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: '版块'
+        type: choice
+        options: [all, tech, world]
+        default: all
+      force:
+        description: '今天已经有了也重新生成（会覆盖，并再推送一次）'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  AZURE_CLIENT_ID: 06dd2226-3553-45bd-ac80-e3718156c761
+  AZURE_TENANT_ID: cde716e5-a8b0-48e3-bd3e-931a8e2b984f
+  AZURE_SUBSCRIPTION_ID: ed4212a2-13ac-43a4-aa1f-d748cc68919f
+  APP_NAME: dsh-news
+  RESOURCE_GROUP: dsh-news
+
+concurrency:
+  group: news-daily
+  cancel-in-progress: false
+
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: news/server
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: news/server
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: news/server/package-lock.json
+      - run: npm ci --omit=dev
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ env.AZURE_CLIENT_ID }}
+          tenant-id: ${{ env.AZURE_TENANT_ID }}
+          subscription-id: ${{ env.AZURE_SUBSCRIPTION_ID }}
+      - name: 读取服务器的存储、推送和 AI 设置
+        env:
+          GEMINI_API_KEY: ${{ secrets.NEWS_GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.NEWS_GEMINI_MODEL }}
+        run: |
+          az functionapp config appsettings list -g "$RESOURCE_GROUP" -n "$APP_NAME" -o json > "$RUNNER_TEMP/settings.json"
+          node scripts/github-env.js "$RUNNER_TEMP/settings.json" --push
+          rm "$RUNNER_TEMP/settings.json"
+      - name: 先试一下 Gemini（不能用也照常生成，由备用 AI 接手）
+        if: env.AI_FALLBACK_PROVIDER != ''
+        continue-on-error: true
+        run: AI_FALLBACK_PROVIDER= node scripts/check-ai.js
+      - name: 生成并推送
+        env:
+          CHANNEL: ${{ inputs.channel || 'all' }}
+          FORCE: ${{ inputs.force && '--force' || '' }}
+        run: node scripts/daily.js --channel "$CHANNEL" $FORCE

@@ -17,13 +17,23 @@ news/
 
 ## 每天发生什么
 
-1. **06:47（北京时间）** 定时任务给每个版块各放一个任务进队列，各自抓取这个版块的来源（`server/src/lib/sources/config.js`，`channel` 字段区分版块）。每个版块单独运行、各有 10 分钟时限；单个来源失败不影响其他来源。
+1. **06:47（北京时间）** GitHub Actions 的“晨读（每天生成）”逐个版块抓取来源（`server/src/lib/sources/config.js`，`channel` 字段区分版块），单个来源失败不影响其他来源。在 GitHub 上跑是因为主 AI 用 Gemini，而服务器在 Azure 香港，Gemini 不对香港开放（见下面的“主 AI 和备用 AI”）。GitHub 的定时任务偶尔会晚到或跳过，所以服务器 **07:30** 还会检查一次，哪个版块今天还没有，就自己生成一期（队列任务，每个版块各有 10 分钟时限）。
 2. **AI 选题**：把过去 36 小时的报道（科技最多 250 条，世界最多 300 条）交给 AI，选出最多 30 件大事，合并报道同一件事的多条新闻，分到这个版块的 7 个门类，按 1–5 分打重要程度。
 3. **AI 摘要**：每件事写中文标题和 2–3 句摘要；科技版块的新品和 GitHub 仓库各写一句话定位和简介。
 4. **每日信息差**：AI 再看一遍当天全部资料（不只是入选的大事，最多 200 条新闻加新品和 GitHub 仓库），找出 4–8 条大多数人想不到、容易错过但有用的信息。科技版块分机会、工具、政策、影响、避坑、冷知识；世界版块分政策、影响、数据、背景、避坑、冷知识，侧重会影响普通人生活、工作和钱包的变化。每条都必须注明出自哪几条资料，没有出处的丢掉；提示词要求不写资料里没有的数字，不写投资建议和未证实的传闻（`server/src/lib/insights.js`）。
 5. 保存这一期，给开启了推送、选了这个版块的设备发通知。
 
-AI 任何一步失败，这一期照常出，显示各媒体的原标题，失败原因记在这一期的 `aiErrors` 里。
+主 AI 某一步出错（包括被内容审核拒绝），这一步交给备用 AI，记在这一期的 `ai.fallback` 里；备用 AI 也失败时，这一期照常出，显示各媒体的原标题，失败原因记在 `aiErrors` 里。
+
+## 主 AI 和备用 AI
+
+现在的配置：**Gemini 为主，DeepSeek 备用**。
+
+- **Gemini**（免费版，走 OpenAI 兼容接口）：每天生成和补录往期时的主 AI，只在 GitHub Actions 上用。密钥放在仓库 Settings → Secrets and variables → Actions 的 Secrets 里，名字 `NEWS_GEMINI_API_KEY`（在 https://aistudio.google.com/apikey 创建）。换模型：在同一页的 Variables 里加 `NEWS_GEMINI_MODEL`，不加就是 `gemini-3.8-flash`。免费版的内容 Google 可能用来改进产品（发过去的都是公开新闻）。
+- **DeepSeek**：服务器上设置的 AI（`deepseek-flash`，关掉思考模式），用“晨读（设置 AI）”改。它做三件事：Gemini 出错或被拒时接手那一步；服务器 07:30 的保底生成；部署后的检查。
+- **为什么服务器上不用 Gemini**：服务器在 Azure 东亚（香港），Gemini 不对香港和中国内地开放。“晨读（设置 AI）”会拒绝填 Gemini 的地址。
+- 没有 `NEWS_GEMINI_API_KEY` 时，GitHub 上也只用服务器上设置的 AI。
+- 每天生成的日志里有“先试一下 Gemini”这一步，Gemini 不能用时在这里能看到原因；每一期里由 DeepSeek 接手的步骤会在日志里列出来。
 
 ## 换用任何 AI
 
@@ -39,6 +49,7 @@ AI 只通过一个接口调用，用哪家由服务器的环境变量决定，�
 | `AI_JSON_MODE` | `openai` 的 JSON 输出方式：`json_object`（默认）、`json_schema`、`none`（接口不支持时） |
 | `AI_MAX_TOKENS` | `openai` 每次最多输出多少 token。不填就用程序里的默认值（16000）；接口上限比这低时要填 |
 | `AI_EXTRA_BODY` | `openai` 每次请求额外带上的参数，JSON 对象，用来开关各家特有的功能。比如 DeepSeek 的新模型默认开着思考模式，关掉填 `{"thinking":{"type":"disabled"}}` |
+| `AI_FALLBACK_*` | 备用 AI，和上面的变量一一对应（`AI_FALLBACK_PROVIDER`、`AI_FALLBACK_MODEL`、`AI_FALLBACK_API_KEY`…）。主 AI 出错时，同一个请求改发给它 |
 
 常见配置：
 
