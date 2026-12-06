@@ -69,6 +69,40 @@ test('OpenAI 兼容接口：地址、密钥、JSON 模式', async () => {
   await assert.rejects(bad.generateJson({ system: 's', prompt: 'p', schema }), /HTTP 401/);
 });
 
+test('OpenAI 兼容接口：AI_EXTRA_BODY 附带额外参数', async () => {
+  let sent;
+  const fetchImpl = async (url, init) => {
+    sent = JSON.parse(init.body);
+    return Response.json({ choices: [{ finish_reason: 'stop', message: { content: '{"a":1}' } }] });
+  };
+  const extra = JSON.stringify({ thinking: { type: 'disabled' }, model: 'other', max_tokens: 5, messages: [] });
+  const ds = openaiProvider({ AI_MODEL: 'deepseek-flash', AI_EXTRA_BODY: extra }, { fetchImpl });
+  await ds.generateJson({ system: 's', prompt: 'p', schema });
+  assert.deepEqual(sent.thinking, { type: 'disabled' });
+  // 模型、输出上限、消息由程序决定，额外参数改不了
+  assert.equal(sent.model, 'deepseek-flash');
+  assert.equal(sent.max_tokens, 16000);
+  assert.equal(sent.messages.length, 2);
+
+  // AI_JSON_MODE=none 时可以自己带 response_format
+  const own = openaiProvider({ AI_MODEL: 'm', AI_JSON_MODE: 'none', AI_EXTRA_BODY: '{"response_format":{"type":"text"}}' }, { fetchImpl });
+  await own.generateJson({ system: 's', prompt: 'p', schema });
+  assert.deepEqual(sent.response_format, { type: 'text' });
+
+  // 不填、只有空格都等于没有
+  await openaiProvider({ AI_MODEL: 'm', AI_EXTRA_BODY: '  ' }, { fetchImpl }).generateJson({ system: 's', prompt: 'p', schema });
+  assert.equal(sent.thinking, undefined);
+  assert.throws(() => openaiProvider({ AI_MODEL: 'm', AI_EXTRA_BODY: '{thinking:' }), /AI_EXTRA_BODY 不是合法的 JSON/);
+  assert.throws(() => openaiProvider({ AI_MODEL: 'm', AI_EXTRA_BODY: '[1]' }), /AI_EXTRA_BODY 要是一个 JSON 对象/);
+  assert.throws(() => createProvider({ AI_PROVIDER: 'openai', AI_MODEL: 'm', AI_EXTRA_BODY: 'null' }), /AI_EXTRA_BODY/);
+});
+
+test('OpenAI 兼容接口：输出被截断时说明原因', async () => {
+  const fetchImpl = async () => Response.json({ choices: [{ finish_reason: 'length', message: { content: '{"a":' } }] });
+  const ai = openaiProvider({ AI_MODEL: 'deepseek-flash', AI_MAX_TOKENS: '100' }, { fetchImpl });
+  await assert.rejects(ai.generateJson({ system: 's', prompt: 'p', schema }), /截断.*AI_MAX_TOKENS.*思考模式/);
+});
+
 test('OpenAI 兼容接口：返回的 JSON 不合法时重新请求', async () => {
   let n = 0;
   const fetchImpl = async () => {

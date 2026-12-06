@@ -8,6 +8,23 @@ export function authHeaders(env) {
   return { [header]: header.toLowerCase() === 'authorization' ? `Bearer ${key}` : key };
 }
 
+/**
+ * AI_EXTRA_BODY：原样并进每次请求的额外参数（JSON 对象），用来开关各家特有的功能。
+ * 比如 DeepSeek 的新模型默认开着思考模式，关掉用 {"thinking":{"type":"disabled"}}。
+ */
+export function extraBody(env) {
+  const raw = String(env.AI_EXTRA_BODY ?? '').trim();
+  if (!raw) return {};
+  let value;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    throw new Error('AI_EXTRA_BODY 不是合法的 JSON');
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('AI_EXTRA_BODY 要是一个 JSON 对象，比如 {"thinking":{"type":"disabled"}}');
+  return value;
+}
+
 const JSON_ATTEMPTS = 3;
 
 export function openaiProvider(env, { fetchImpl = fetch } = {}) {
@@ -16,14 +33,16 @@ export function openaiProvider(env, { fetchImpl = fetch } = {}) {
   const model = env.AI_MODEL;
   if (!model) throw new Error('AI_PROVIDER=openai 时必须设置 AI_MODEL');
   const mode = (env.AI_JSON_MODE || 'json_object').toLowerCase();
-  // 各家的输出上限不同（DeepSeek 是 8192），超过会直接报错，所以允许用 AI_MAX_TOKENS 压低
+  // 各家的输出上限不同（比如 DeepSeek 以前的 deepseek-chat 是 8192），超过会直接报错，所以允许用 AI_MAX_TOKENS 压低
   const cap = Number(env.AI_MAX_TOKENS) || Infinity;
+  const extra = extraBody(env);
 
   return {
     name: 'openai',
     model,
     async generateJson({ system, prompt, schema, maxTokens = 16000 }) {
       const body = {
+        ...extra, // 放在前面：模型、输出上限、消息由程序决定，额外参数改不了它们
         model,
         max_tokens: Math.min(maxTokens, cap),
         messages: [
@@ -45,7 +64,7 @@ export function openaiProvider(env, { fetchImpl = fetch } = {}) {
         if (!res.ok) throw new Error(`AI 接口返回 HTTP ${res.status}：${(await res.text()).slice(0, 300)}`);
         const data = await res.json();
         const choice = data.choices?.[0];
-        if (choice?.finish_reason === 'length') throw new Error('AI 输出被长度上限截断');
+        if (choice?.finish_reason === 'length') throw new Error('AI 输出被长度上限截断（可以调大或清空 AI_MAX_TOKENS；开着思考模式时，思考过程也算在输出里）');
         try {
           return extractJson(choice?.message?.content);
         } catch (err) {

@@ -37,7 +37,8 @@ AI 只通过一个接口调用，用哪家由服务器的环境变量决定，�
 | `AI_BASE_URL` | 接口地址：`openai` 填兼容接口根地址；`custom` 填你自己服务的完整地址；`anthropic` 可选（走代理时用） |
 | `AI_AUTH_HEADER` | 放密钥的请求头，默认 `Authorization: Bearer`；Azure OpenAI 填 `api-key` |
 | `AI_JSON_MODE` | `openai` 的 JSON 输出方式：`json_object`（默认）、`json_schema`、`none`（接口不支持时） |
-| `AI_MAX_TOKENS` | `openai` 每次最多输出多少 token。DeepSeek 的上限是 8192，要填 |
+| `AI_MAX_TOKENS` | `openai` 每次最多输出多少 token。不填就用程序里的默认值（16000）；接口上限比这低时要填 |
+| `AI_EXTRA_BODY` | `openai` 每次请求额外带上的参数，JSON 对象，用来开关各家特有的功能。比如 DeepSeek 的新模型默认开着思考模式，关掉填 `{"thinking":{"type":"disabled"}}` |
 
 常见配置：
 
@@ -45,8 +46,9 @@ AI 只通过一个接口调用，用哪家由服务器的环境变量决定，�
 # Claude
 AI_PROVIDER=anthropic  AI_API_KEY=sk-ant-...
 
-# DeepSeek
-AI_PROVIDER=openai  AI_BASE_URL=https://api.deepseek.com/v1  AI_MODEL=deepseek-chat  AI_MAX_TOKENS=8192  AI_API_KEY=sk-...
+# DeepSeek（deepseek-flash 便宜快，deepseek-v4-pro 更强；老名字 deepseek-chat 已过停用日期）
+AI_PROVIDER=openai  AI_BASE_URL=https://api.deepseek.com/v1  AI_MODEL=deepseek-flash  AI_API_KEY=sk-...
+AI_EXTRA_BODY='{"thinking":{"type":"disabled"}}'  # 关掉思考模式：快，效果和以前的 deepseek-chat 一样
 
 # 通义千问
 AI_PROVIDER=openai  AI_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1  AI_MODEL=qwen-plus  AI_API_KEY=sk-...
@@ -60,6 +62,8 @@ AI_PROVIDER=openai  AI_BASE_URL=http://localhost:11434/v1  AI_MODEL=qwen2.5:14b
 ```
 
 **自定义接口**（`AI_PROVIDER=custom`）：服务器把 `{ "system", "prompt", "schema", "maxTokens" }` POST 到 `AI_BASE_URL`，你的服务返回符合 `schema` 的 JSON（或 `{ "result": ... }`）。可以在里面接任何 AI、做缓存或人工审核。
+
+改服务器上的 AI 设置用 GitHub Actions 里的“晨读（设置 AI）”工作流：密钥放在仓库的 Secrets → Actions 里（`NEWS_AI_API_KEY`），其余几项运行时填。它会先用新设置试调一次 AI，不能用就不改；改完马上给每个版块各生成一期，检查 AI 是否正常。
 
 新增一种接口：在 `server/src/lib/ai/` 写一个返回 `{ name, model, generateJson() }` 的函数，并在 `index.js` 里登记。
 
