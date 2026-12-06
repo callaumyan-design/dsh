@@ -26,8 +26,14 @@ export function extraBody(env) {
 }
 
 const JSON_ATTEMPTS = 3;
+// 国内的接口都有内容审核，偶尔会误拦整次请求（DeepSeek 返回 HTTP 400 “Content Exists Risk”），接口也会偶尔繁忙（429、5xx）。
+// 遇到这些情况隔几秒原样再请求，一共最多请求 RETRY_ATTEMPTS 次。
+const RETRY_ATTEMPTS = 4;
+const RETRY_DELAY_MS = 5_000;
+const REFUSED = /Content Exists Risk|data_inspection_failed|content_filter|contentFilter/i;
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export function openaiProvider(env, { fetchImpl = fetch } = {}) {
+export function openaiProvider(env, { fetchImpl = fetch, sleep = wait } = {}) {
   const base = (env.AI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '');
   const url = /\/chat\/completions(\?|$)/.test(base) ? base : `${base}/chat/completions`;
   const model = env.AI_MODEL;
@@ -53,22 +59,40 @@ export function openaiProvider(env, { fetchImpl = fetch } = {}) {
       if (mode === 'json_object') body.response_format = { type: 'json_object' };
       if (mode === 'json_schema') body.response_format = { type: 'json_schema', json_schema: { name: 'result', schema, strict: true } };
 
+      let retries = 0;
+      const retry = async () => {
+        if (++retries >= RETRY_ATTEMPTS) return false;
+        await sleep(RETRY_DELAY_MS * retries);
+        return true;
+      };
       // 有的模型偶尔会输出不合法的 JSON（DeepSeek 实测约 1/7 的概率），再请求一次通常就好了
-      for (let attempt = 1; ; attempt++) {
+      let badJson = 0;
+      for (;;) {
         const res = await fetchImpl(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...authHeaders(env) },
           body: JSON.stringify(body),
           signal: AbortSignal.timeout(300_000),
         });
-        if (!res.ok) throw new Error(`AI 接口返回 HTTP ${res.status}：${(await res.text()).slice(0, 300)}`);
+        if (!res.ok) {
+          const text = (await res.text()).slice(0, 300);
+          const refused = REFUSED.test(text);
+          const transient = refused || res.status === 429 || res.status >= 500;
+          if (transient && (await retry())) continue;
+          const note = refused ? `（重试 ${RETRY_ATTEMPTS - 1} 次后仍被内容审核拦下）` : transient ? `（重试 ${RETRY_ATTEMPTS - 1} 次后仍然失败）` : '';
+          throw new Error(`AI 接口返回 HTTP ${res.status}：${text}${note}`);
+        }
         const data = await res.json();
         const choice = data.choices?.[0];
         if (choice?.finish_reason === 'length') throw new Error('AI 输出被长度上限截断（可以调大或清空 AI_MAX_TOKENS；开着思考模式时，思考过程也算在输出里）');
+        if (choice?.finish_reason === 'content_filter') {
+          if (await retry()) continue;
+          throw new Error(`AI 的输出被内容审核过滤（重试 ${RETRY_ATTEMPTS - 1} 次后仍然如此）`);
+        }
         try {
           return extractJson(choice?.message?.content);
         } catch (err) {
-          if (attempt >= JSON_ATTEMPTS) throw new Error(`AI 连续 ${JSON_ATTEMPTS} 次没有返回合法的 JSON：${err.message}`);
+          if (++badJson >= JSON_ATTEMPTS) throw new Error(`AI 连续 ${JSON_ATTEMPTS} 次没有返回合法的 JSON：${err.message}`);
         }
       }
     },
