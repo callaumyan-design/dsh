@@ -491,7 +491,20 @@ test('往下快速一甩也能关闭，从内容区往下拖也可以', async ({
   await open(page);
   await page.getByRole('button', { name: '设置' }).click();
   await expect(page.getByRole('dialog', { name: '设置' })).toBeVisible();
-  await touchDrag(page, '.sheet-grip', 70, true);
+  await page.waitForTimeout(300);
+  // 快速一甩：在页面里连续派发触摸事件，间隔只有几毫秒（用调试协议逐个发送时，机器一忙间隔就会变长，速度算不准）
+  await page.locator('.sheet-grip').evaluate((grip) => {
+    const r = grip.getBoundingClientRect();
+    const x = r.x + r.width / 2;
+    const y0 = r.y + r.height / 2;
+    const fire = (type: string, y: number | null) => {
+      const t = y === null ? [] : [new Touch({ identifier: 1, target: grip, clientX: x, clientY: y })];
+      grip.dispatchEvent(new TouchEvent(type, { touches: t, changedTouches: t, bubbles: true, cancelable: true }));
+    };
+    fire('touchstart', y0);
+    for (const dy of [12, 30, 50, 70]) fire('touchmove', y0 + dy);
+    fire('touchend', null);
+  });
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await page.getByRole('button', { name: '设置' }).click();

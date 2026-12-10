@@ -34,7 +34,8 @@ export default defineConfig(({ mode }) => {
               start_url: './',
               scope: './',
               display: 'standalone',
-              orientation: 'portrait',
+              // 不锁方向：折叠屏展开后是横向的大屏
+              orientation: 'any',
               background_color: '#f3f4f6',
               theme_color: '#f3f4f6',
               icons: [

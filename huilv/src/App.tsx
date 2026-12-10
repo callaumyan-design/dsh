@@ -30,23 +30,48 @@ const HINT_KEY = 'huilv:hint-swipe';
 /** 自动模式下每行至少这么高（像素），据此算出一屏放几行；电脑宽屏的行稍高一些 */
 const MIN_ROW = 64;
 const MIN_ROW_WIDE = 72;
-const WIDE_QUERY = '(min-width: 960px) and (min-height: 560px)';
+/**
+ * 三种布局，按可用的视口大小决定（不识别机型）：
+ * - wide：电脑、平板横屏、iPhone Duo 展开横握（951×585 起）。左右两栏；浏览器报告了左右两块屏（折叠屏的折痕）时也用两栏
+ * - land：矮的横屏，比如 iPhone Duo 折叠后横握（594×368）、普通手机横握。列表在左、键盘在右
+ * - tall：其余情况（手机竖握、Duo 外屏、Duo 展开竖握）。列表在上、键盘在下
+ */
+export type LayoutMode = 'tall' | 'land' | 'wide';
+const WIDE_QUERY = '(min-width: 900px) and (min-height: 500px), (horizontal-viewport-segments: 2)';
+const LAND_QUERY = '(orientation: landscape) and (max-height: 499.98px) and (min-width: 520px)';
+/** 折叠屏开合时会先收到一个中间尺寸，等尺寸稳定这么久再切换布局 */
+const LAYOUT_SETTLE_MS = 150;
 
-/** 电脑等宽屏：两栏布局 */
-function useWide() {
-  const [wide, setWide] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(WIDE_QUERY).matches);
-  useEffect(() => {
-    const mq = matchMedia(WIDE_QUERY);
-    const on = () => setWide(mq.matches);
-    on();
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
-  return wide;
+function currentMode(): LayoutMode {
+  if (typeof matchMedia === 'undefined') return 'tall';
+  if (matchMedia(WIDE_QUERY).matches) return 'wide';
+  if (matchMedia(LAND_QUERY).matches) return 'land';
+  return 'tall';
 }
 
-/** 测量列表区域的高度交给 store 算行数；手机上编辑模式会收起键盘，这时不重新计算 */
-function useListHeight(editing: boolean, wide: boolean) {
+function useLayoutMode(): LayoutMode {
+  const [mode, setMode] = useState<LayoutMode>(currentMode);
+  useEffect(() => {
+    const mqs = [matchMedia(WIDE_QUERY), matchMedia(LAND_QUERY)];
+    let t = 0;
+    const on = () => {
+      window.clearTimeout(t);
+      t = window.setTimeout(() => setMode(currentMode()), LAYOUT_SETTLE_MS);
+    };
+    mqs.forEach((mq) => mq.addEventListener('change', on));
+    window.addEventListener('resize', on);
+    return () => {
+      window.clearTimeout(t);
+      mqs.forEach((mq) => mq.removeEventListener('change', on));
+      window.removeEventListener('resize', on);
+    };
+  }, []);
+  return mode;
+}
+
+/** 测量列表区域的高度交给 store 算行数；竖屏编辑模式会收起键盘，这时不重新计算 */
+function useListHeight(editing: boolean, mode: LayoutMode) {
+  const wide = mode === 'wide';
   const ref = useRef<HTMLElement>(null);
   const setLayout = useStore((s) => s.setLayout);
   const editingRef = useRef(editing);
@@ -56,7 +81,7 @@ function useListHeight(editing: boolean, wide: boolean) {
     const el = ref.current;
     if (!el) return;
     const measure = () => {
-      if (editingRef.current && !wide) return;
+      if (editingRef.current && mode === 'tall') return;
       const cs = getComputedStyle(el);
       const h = el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
       if (h > 0) setLayout(h, wide ? MIN_ROW_WIDE : MIN_ROW);
@@ -65,7 +90,7 @@ function useListHeight(editing: boolean, wide: boolean) {
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
     ro?.observe(el);
     return () => ro?.disconnect();
-  }, [setLayout, wide]);
+  }, [setLayout, wide, mode]);
 
   return ref;
 }
@@ -125,8 +150,9 @@ export default function App() {
   const s = useStore();
   const { list, active, expr, rates, decimals, status, editing, toast, slots, listH } = s;
   const visible = useMemo(() => list.slice(0, slots), [list, slots]);
-  const wide = useWide();
-  const listRef = useListHeight(editing, wide);
+  const mode = useLayoutMode();
+  const wide = mode === 'wide';
+  const listRef = useListHeight(editing, mode);
   const rowH = listH > 0 ? Math.floor((listH / slots) * 10) / 10 : 72;
   const compact = rowH < 58;
   /** 电脑宽屏：右侧走势栏显示哪一行（null 表示第一个非输入货币） */
@@ -187,6 +213,14 @@ export default function App() {
     },
     [wide],
   );
+
+  // 折叠屏展开成两栏时，手机上打开着的走势面板改为显示在右栏
+  useEffect(() => {
+    if (!wide || !trend) return;
+    setFocusCode(trend.from);
+    setInvertPair(false);
+    setTrend(null);
+  }, [wide, trend]);
 
   const panelPair = useMemo(() => {
     const from = focusCode && visible.includes(focusCode) ? focusCode : (visible.find((c) => c !== active) ?? 'USD');
@@ -389,7 +423,7 @@ export default function App() {
   );
 
   return (
-    <div className={`app${editing ? ' is-editing' : ''}${wide ? ' is-wide' : ''}`}>
+    <div className={`app is-${mode}${editing ? ' is-editing' : ''}`} data-layout={mode}>
       <header className="top">
         <div className="brand">
           <span className="logo" aria-label="简汇">
@@ -435,6 +469,11 @@ export default function App() {
             <TrendPanel from={panelPair.from} to={panelPair.to} onInvert={() => setInvertPair((v) => !v)} />
             <Keypad onKey={s.key} />
           </aside>
+        </div>
+      ) : mode === 'land' ? (
+        <div className="land-body">
+          {listView}
+          {!editing && <Keypad onKey={s.key} />}
         </div>
       ) : (
         <>
