@@ -140,17 +140,29 @@ h1 { order: -1; margin: 0; font-size: 1.05rem; font-weight: 600; letter-spacing:
 .cal-day.out .num { color: var(--faint); }
 .cal-day.out .fills { opacity: 0.35; }
 .num { position: relative; z-index: 1; font-size: clamp(0.95rem, 1.8vw, 1.35rem); font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; }
-.cal-day.selected { box-shadow: 0 0 0 2px var(--sheet), 0 0 0 4px var(--rose); }
-.cal-day.today .num::after {
-  content: "今天";
-  margin-left: 0.4rem;
-  padding: 0.15rem 0.45rem;
+.cal-day.selected::before { /* 选中的那天：一圈细的中性描边（和“今天”的红色区分开） */
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border: 2px solid var(--ink);
+  border-radius: inherit;
+  opacity: 0.55;
+  pointer-events: none;
+}
+.cal-day.today .num { /* 今天：日期数字放进一个红色圆点 */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.9em;
+  height: 1.9em;
+  margin: -0.45em 0 0 -0.45em;
+  padding: 0 0.3em;
   border-radius: 999px;
   background: var(--rose);
   color: var(--rose-ink);
-  font-size: 0.68rem;
-  font-weight: 700;
-  vertical-align: 0.2em;
+  font-weight: 600;
+  text-shadow: none;
 }
 
 /* 发生过重置：整格涂满；几家同一天就斜着分开（--split 由页面算好） */
@@ -202,9 +214,7 @@ footer a { color: var(--muted); }
   .cal { gap: 3px; }
   .cal-wd { padding: 0 0 0.2rem; text-align: center; }
   .cal-day { padding: 0.3rem; border-radius: 9px; }
-  .cal-day.today .num::after { content: none; }
-  .cal-day.today { box-shadow: inset 0 0 0 2px var(--rose); }
-  .cal-day.today.selected { box-shadow: inset 0 0 0 2px var(--rose), 0 0 0 2px var(--sheet), 0 0 0 4px var(--rose); }
+  .cal-day.today .num { margin: -0.15em 0 0 -0.15em; }
   .mark { padding: 0.05rem 0.1rem; border-radius: 5px; font-size: 0.72rem; }
   .nav { gap: 0.3rem; }
   .nav button { min-width: 2.5rem; height: 2.5rem; }
