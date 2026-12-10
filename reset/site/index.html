@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>AI 额度重置日历</title>
-<meta name="claude:search" content="一个月历页面，把 Codex、Claude、Antigravity 历次临时给所有用户重置用量额度的日子整格涂上各家的颜色，并用虚线框标出未来重置概率较高的日子。点某一天能看原帖和原因。也叫额度重置追踪器、rate limit reset tracker。">
+<meta name="claude:search" content="一面深色挂历风格的月历，把 Codex、Claude、Antigravity 历次临时给所有用户重置用量额度的日子整格涂上各家的颜色，并用虚线框标出未来重置概率较高的日子。月份数字很大，可以左右翻月，点某一天能看原帖和原因。也叫额度重置追踪器、rate limit reset tracker。">
 <meta name="description" content="Codex、Claude、Antigravity 历次给所有人重置用量额度的日历，附重置概率较高的日子">
+<meta name="theme-color" content="#140e19">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
@@ -13,29 +14,30 @@
 </head>
 <body>
 <main>
-  <header>
-    <!-- 上一级就是所在网站的首页 -->
+  <header class="top">
     <a class="back" href="../">← 首页</a>
     <h1>AI 额度重置日历</h1>
-    <p class="lead">各家临时给所有人把用量额度清零的日子（每 5 小时、每周固定的刷新不算）。涂色的是已经发生的重置；虚线框是预测：某天重置概率到 30% 以上才标出来，各家哪天重置很随机，单日概率很少更高。时间按北京时间，点一天看详情。</p>
-    <p class="keys" id="keys"></p>
   </header>
 
-  <section class="cal-wrap" aria-labelledby="cal-title">
-    <div class="cal-head">
-      <h2 id="cal-title">日历</h2>
-      <div class="cal-nav">
+  <section class="sheet" aria-labelledby="month">
+    <div class="sheet-head">
+      <h2 id="month" class="month"><span class="m">—</span><span class="y"></span></h2>
+      <nav class="nav" aria-label="翻月">
         <button type="button" id="prev" aria-label="上个月">‹</button>
-        <button type="button" id="today">今天</button>
+        <button type="button" id="today" class="today-btn">今天</button>
         <button type="button" id="next" aria-label="下个月">›</button>
-      </div>
+      </nav>
     </div>
-    <div class="cal" id="cal" role="grid" aria-labelledby="cal-title"></div>
+    <div class="sub">
+      <p class="tally" id="tally" aria-live="polite"></p>
+      <p class="keys" id="keys"></p>
+    </div>
+    <div class="cal" id="cal" role="grid" aria-labelledby="month"></div>
     <div class="detail" id="detail" aria-live="polite"></div>
   </section>
 
   <footer>
-    数据整理自 <a href="https://nextreset.org/" rel="noopener">nextreset.org</a>、<a href="https://codexresets.net/" rel="noopener">codexresets.net</a>、<a href="https://claude-resets.com/" rel="noopener">claude-resets.com</a>、<a href="https://gemini-resets.com/" rel="noopener">gemini-resets.com</a>、<a href="https://whenaireset.com/" rel="noopener">whenaireset.com</a> 等追踪站，每条都有原帖。预测只是统计上的猜测<span id="updated"></span>。
+    数据整理自 <a href="https://nextreset.org/" rel="noopener">nextreset.org</a>、<a href="https://codexresets.net/" rel="noopener">codexresets.net</a>、<a href="https://claude-resets.com/" rel="noopener">claude-resets.com</a>、<a href="https://gemini-resets.com/" rel="noopener">gemini-resets.com</a>、<a href="https://whenaireset.com/" rel="noopener">whenaireset.com</a>，时间为北京时间。预测只是统计上的猜测<span id="updated"></span>。
   </footer>
 </main>
 </body>

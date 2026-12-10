@@ -53,7 +53,20 @@ const likelyOn = (day) => (day >= state.today ? (fcByDay.get(day) ?? []).filter(
 function renderKeys() {
   $('#keys').innerHTML = state.data.providers
     .map((p) => `<span><i class="sw" style="--c:${p.color}"></i>${esc(p.name)}</span>`)
-    .join('') + '<span><i class="sw sw-likely"></i>概率较高</span>';
+    .join('') + `<span><i class="sw sw-likely"></i>可能重置（≥${Math.round(SHOW_P * 100)}%）</span>`;
+}
+
+/** 这个月一共几天有重置，按家数。 */
+function renderTally(cells) {
+  const days = cells.filter((c) => c.inMonth && c.day <= state.today).map((c) => c.day);
+  const counts = state.data.providers
+    .map((p) => [p, days.filter((d) => paintedOn(d).includes(p.id)).length])
+    .filter(([, n]) => n);
+  const likely = cells.filter((c) => c.inMonth && likelyOn(c.day).length).length;
+  const parts = counts.map(([p, n]) => `${esc(p.name)} <b>${n}</b> 天`);
+  let text = parts.length ? `这个月重置过：${parts.join(' · ')}` : (days.length ? '这个月还没有重置' : '');
+  if (likely) text += `${text ? '　' : ''}可能重置的日子 <b>${likely}</b> 个`;
+  $('#tally').innerHTML = text;
 }
 
 function monthBounds() {
@@ -63,16 +76,20 @@ function monthBounds() {
   return { min: fy * 12 + fm - 1, max: ly * 12 + lm - 1 };
 }
 
-function renderCalendar() {
+function renderCalendar(animate = false) {
   const { y, m } = state.month;
-  $('#cal-title').textContent = `${y} 年 ${m} 月`;
+  $('#month .m').textContent = `${m}月`;
+  $('#month .y').textContent = String(y);
   const idx = y * 12 + m - 1;
   const b = monthBounds();
   $('#prev').disabled = idx <= b.min;
   $('#next').disabled = idx >= b.max;
 
-  const head = ['一', '二', '三', '四', '五', '六', '日'].map((w) => `<div class="cal-wd" role="columnheader">${w}</div>`).join('');
-  const cells = lib.monthGrid(y, m).map(({ day, inMonth }) => {
+  const head = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+    .map((w, i) => `<div class="cal-wd${i >= 5 ? ' we' : ''}" role="columnheader">${w}</div>`).join('');
+  const grid = lib.monthGrid(y, m);
+  renderTally(grid);
+  const cells = grid.map(({ day, inMonth }) => {
     const painted = paintedOn(day).map((id) => providerOf[id]);
     const likely = likelyOn(day);
     const cls = ['cal-day', inMonth ? '' : 'out', day === state.today ? 'today' : '', day === state.selected ? 'selected' : '', painted.length ? 'painted' : ''].filter(Boolean).join(' ');
@@ -87,7 +104,7 @@ function renderCalendar() {
     const marks = likely.length
       ? `<span class="likely">${likely.map((f) => {
         const p = providerOf[f.provider];
-        return `<span class="mark" style="--c:${p.color}">${name(p)} ${lib.pct(f.p)}</span>`;
+        return `<span class="mark" style="--c:${p.color}"><span>${esc(p.name)}</span><b>${lib.pct(f.p)}</b></span>`;
       }).join('')}</span>`
       : '';
     return `<button type="button" role="gridcell" class="${cls}" data-day="${day}" aria-label="${esc(label)}" ${day === state.selected ? 'aria-selected="true"' : ''}>
@@ -95,6 +112,11 @@ function renderCalendar() {
     </button>`;
   }).join('');
   $('#cal').innerHTML = head + cells;
+  if (animate) {
+    $('#cal').classList.remove('turn');
+    void $('#cal').offsetWidth; // 重新触发动画
+    $('#cal').classList.add('turn');
+  }
   renderDetail();
 }
 
@@ -106,23 +128,25 @@ function renderDetail() {
     html += '<ul>' + evs.map((e) => {
       const p = providerOf[e.provider];
       const extra = e.partial ? '（只发给部分人）' : '';
-      return `<li><i class="sw" style="--c:${p.color}"></i><b>${esc(p.name)}</b> ${esc(lib.formatBJ(e.time).slice(11))} ${KIND[e.kind]}${extra}：${esc(e.reason)}
-        <a href="${esc(e.source)}" rel="noopener" target="_blank">原帖</a></li>`;
+      return `<li><i class="sw" style="--c:${p.color}"></i><div><b>${esc(p.name)}</b> ${esc(e.reason)}
+        <div class="meta">${esc(lib.formatBJ(e.time).slice(11))} · ${KIND[e.kind]}${extra} · <a href="${esc(e.source)}" rel="noopener" target="_blank">原帖</a></div></div></li>`;
     }).join('') + '</ul>';
   } else if (day < state.today) {
-    html += '<p class="muted">这天没有重置。</p>';
+    html += '<p>这天没有重置。</p>';
   }
   if (day >= state.today && day < state.today + HORIZON) {
     const fcs = fcByDay.get(day) ?? [];
-    html += `<p class="muted">预测这天重置的概率：${fcs.map((f) => `${esc(providerOf[f.provider].name)} ${lib.pct(f.p)}`).join('，')}</p>`;
+    html += `<p class="chance">预测这天重置的概率：${fcs.map((f) => `${esc(providerOf[f.provider].name)} <b>${lib.pct(f.p)}</b>`).join('　')}</p>`;
   }
   $('#detail').innerHTML = html;
 }
 
 function shiftMonth(n) {
   const idx = state.month.y * 12 + state.month.m - 1 + n;
+  const b = monthBounds();
+  if (idx < b.min || idx > b.max) return;
   state.month = { y: Math.floor(idx / 12), m: (idx % 12) + 1 };
-  renderCalendar();
+  renderCalendar(true);
 }
 
 function bind() {
@@ -132,7 +156,24 @@ function bind() {
     const [y, m] = lib.fromDay(state.today).split('-').map(Number);
     state.month = { y, m };
     state.selected = state.today;
-    renderCalendar();
+    renderCalendar(true);
+  });
+  // 手机上左右滑动翻月
+  let touch = null;
+  $('#cal').addEventListener('touchstart', (ev) => {
+    touch = { x: ev.touches[0].clientX, y: ev.touches[0].clientY };
+  }, { passive: true });
+  $('#cal').addEventListener('touchend', (ev) => {
+    if (!touch) return;
+    const dx = ev.changedTouches[0].clientX - touch.x;
+    const dy = ev.changedTouches[0].clientY - touch.y;
+    touch = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) shiftMonth(dx < 0 ? 1 : -1);
+  });
+  // 键盘：PageUp / PageDown 翻月
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'PageUp') shiftMonth(-1);
+    if (ev.key === 'PageDown') shiftMonth(1);
   });
   $('#cal').addEventListener('click', (ev) => {
     const cell = ev.target.closest('[data-day]');
