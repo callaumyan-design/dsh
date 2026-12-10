@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI 额度重置日历</title>
+<meta name="claude:search" content="一面挂历风格的月历（浅色、深色跟随系统），把 Codex、Claude、Antigravity 历次临时给所有用户重置用量额度的日子整格涂上各家的颜色，并用虚线框标出未来重置概率较高的日子。月份数字很大，可以左右翻月，点某一天能看原帖和原因。也叫额度重置追踪器、rate limit reset tracker。">
+<meta name="description" content="Codex、Claude、Antigravity 历次给所有人重置用量额度的日历，附重置概率较高的日子">
+<meta name="theme-color" content="#f4f0f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#140e19" media="(prefers-color-scheme: dark)">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main>
+  <header class="top">
+    <a class="back" href="../">← 首页</a>
+    <h1>AI 额度重置日历</h1>
+  </header>
+
+  <section class="sheet" aria-labelledby="month">
+    <div class="sheet-head">
+      <h2 id="month" class="month"><span class="m">—</span><span class="y"></span></h2>
+      <nav class="nav" aria-label="翻月">
+        <button type="button" id="prev" aria-label="上个月">‹</button>
+        <button type="button" id="today" class="today-btn">今天</button>
+        <button type="button" id="next" aria-label="下个月">›</button>
+      </nav>
+    </div>
+    <div class="sub">
+      <p class="tally" id="tally" aria-live="polite"></p>
+      <p class="keys" id="keys"></p>
+    </div>
+    <div class="cal" id="cal" role="grid" aria-labelledby="month"></div>
+    <div class="detail" id="detail" aria-live="polite"></div>
+  </section>
+
+  <footer>
+    数据整理自 <a href="https://nextreset.org/" rel="noopener">nextreset.org</a>、<a href="https://codexresets.net/" rel="noopener">codexresets.net</a>、<a href="https://claude-resets.com/" rel="noopener">claude-resets.com</a>、<a href="https://gemini-resets.com/" rel="noopener">gemini-resets.com</a>、<a href="https://whenaireset.com/" rel="noopener">whenaireset.com</a>，时间为北京时间。预测只是统计上的猜测<span id="updated"></span>。
+  </footer>
+</main>
+</body>
+</html>
