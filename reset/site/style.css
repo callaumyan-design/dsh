@@ -162,17 +162,6 @@ h1 { order: -1; margin: 0; font-size: 1.05rem; font-weight: 600; letter-spacing:
   pointer-events: none;
 }
 .cal-day.today .mark { background: var(--sheet); }
-.cal-wd.now { position: relative; color: var(--rose); font-weight: 700; } /* 今天那一列的星期标题 */
-.cal-wd.now::after {
-  content: "";
-  position: absolute;
-  left: 0.6rem;
-  bottom: -0.1rem;
-  width: 0.4rem;
-  height: 0.4rem;
-  border-radius: 50%;
-  background: var(--rose);
-}
 
 /* 发生过重置：整格涂满；几家同一天就斜着分开（--split 由页面算好） */
 .fills {
@@ -223,7 +212,6 @@ footer a { color: var(--muted); }
   .cal { gap: 3px; }
   .cal-wd { padding: 0 0 0.2rem; text-align: center; }
   .cal-day { padding: 0.3rem; border-radius: 9px; }
-  .cal-wd.now::after { left: calc(50% - 0.2rem); }
   .mark { padding: 0.05rem 0.1rem; border-radius: 5px; font-size: 0.72rem; }
   .nav { gap: 0.3rem; }
   .nav button { min-width: 2.5rem; height: 2.5rem; }
