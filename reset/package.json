@@ -1,0 +1,14 @@
+{
+  "name": "ai-reset-calendar",
+  "private": true,
+  "version": "1.0.0",
+  "description": "AI 额度重置日历：各家给所有人重置用量额度的记录和预测",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "preview": "python3 -m http.server 8080 --directory site"
+  }
+}

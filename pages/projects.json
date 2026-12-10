@@ -13,5 +13,10 @@
     "path": "ip",
     "title": "IP 检测",
     "description": "查看你的公网 IP、归属地、运营商、IP 类型和风险值，也能查任意 IP 或域名"
+  },
+  {
+    "path": "reset",
+    "title": "AI 额度重置日历",
+    "description": "Codex、Claude、Antigravity 给所有人重置额度的记录，附下次重置的概率预测"
   }
 ]

@@ -1,0 +1,972 @@
+{
+ "updated": "2026-12-10",
+ "providers": [
+  {
+   "id": "codex",
+   "name": "Codex",
+   "company": "OpenAI",
+   "color": "#10a37f",
+   "since": "2025-09-01",
+   "who": "Tibo（@thsottiaux，Codex 负责人）",
+   "note": "Codex 和 ChatGPT Work 共用额度"
+  },
+  {
+   "id": "claude",
+   "name": "Claude",
+   "company": "Anthropic",
+   "color": "#d97757",
+   "since": "2026-04-01",
+   "who": "@ClaudeDevs 和 Claude Code 团队成员",
+   "note": "网页、桌面版和 Claude Code 共用额度；2026 年 4 月以前没有可靠记录"
+  },
+  {
+   "id": "antigravity",
+   "name": "Antigravity",
+   "company": "Google",
+   "color": "#4285f4",
+   "since": "2026-05-01",
+   "who": "Varun Mohan（@_mohansolo，Antigravity 负责人）",
+   "note": "大多只重置 Gemini 模型的额度"
+  }
+ ],
+ "occasions": [
+  {
+   "label": "Codex 周年",
+   "providers": [
+    "codex"
+   ],
+   "md": "04-16",
+   "from": "2026-04-16",
+   "before": 0,
+   "after": 1,
+   "factor": 3
+  },
+  {
+   "label": "Antigravity 周年",
+   "providers": [
+    "antigravity"
+   ],
+   "md": "11-18",
+   "before": 1,
+   "after": 0,
+   "factor": 3
+  },
+  {
+   "label": "感恩节",
+   "rule": "thanksgiving",
+   "before": 0,
+   "after": 1,
+   "factor": 2
+  },
+  {
+   "label": "圣诞节",
+   "md": "12-25",
+   "before": 1,
+   "after": 1,
+   "factor": 2.5
+  },
+  {
+   "label": "元旦",
+   "md": "01-01",
+   "before": 0,
+   "after": 1,
+   "factor": 1.5
+  }
+ ],
+ "events": [
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "gpt-5-codex 用户",
+   "reason": "加 GPU 期间服务变慢，作为补偿",
+   "source": "https://x.com/thsottiaux/status/1968163721034994139",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "未说明",
+   "reason": "全球中断约 30 分钟，恢复后重置",
+   "source": "https://x.com/thsottiaux/status/1986166501435711936",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有 Codex 用户",
+   "reason": "美国及附近地区延迟异常高",
+   "source": "https://x.com/thsottiaux/status/1992370994028388670",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有人",
+   "reason": "修问题期间先给大家重置",
+   "source": "https://x.com/thsottiaux/status/1995988609896513743",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有人",
+   "reason": "服务出问题之后",
+   "source": "https://x.com/thsottiaux/status/2001114683047317723",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "未说明",
+   "reason": "重写了用量统计和计费系统",
+   "source": "https://x.com/thsottiaux/status/2002137269134819610",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "Codex 用户",
+   "reason": "圣诞礼物，另外到 1 月 1 日额度翻倍",
+   "source": "https://x.com/thsottiaux/status/2004100061933064395",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "未说明",
+   "reason": "请求被误判成高网络安全风险而拦截",
+   "source": "https://x.com/thsottiaux/status/2028649088594436225",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "Plus、Pro",
+   "reason": "约 9% 的用户没吃到 2 倍额度活动，补偿",
+   "source": "https://x.com/thsottiaux/status/2029308599835738218",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "Plus、Pro",
+   "reason": "有人反映额度消耗得比预期快",
+   "source": "https://x.com/thsottiaux/status/2030474136024400173",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "未说明",
+   "reason": "故障解决后",
+   "source": "https://x.com/thsottiaux/status/2031216405266481489",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "未说明",
+   "reason": "Codex 恢复稳定",
+   "source": "https://x.com/thsottiaux/status/2031605592352313567",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有套餐",
+   "reason": "插件功能上线",
+   "source": "https://x.com/thsottiaux/status/2037346989244096581",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有套餐",
+   "reason": "撞到额度上限的人变多，原因还在查",
+   "source": "https://x.com/thsottiaux/status/2039248564967424483",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "未说明",
+   "reason": "周活跃用户到 300 万",
+   "source": "https://x.com/thsottiaux/status/2041655710346572085",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "未说明",
+   "reason": "100 美元套餐上线",
+   "source": "https://x.com/thsottiaux/status/2042299371602264319",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有套餐",
+   "reason": "Codex 一周年",
+   "source": "https://x.com/thsottiaux/status/2044943514832871564",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "未说明",
+   "reason": "约 10 分钟的故障，已处理",
+   "source": "https://x.com/thsottiaux/status/2046367145588916687",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有付费套餐",
+   "reason": "GPT-5.5 上线后顺利的一周",
+   "source": "https://x.com/thsottiaux/status/2048997818673537399",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有付费套餐",
+   "reason": "GPT-5.5 的两个问题修好了，周末愉快",
+   "source": "https://x.com/thsottiaux/status/2055707616605835333",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有账号",
+   "reason": "一次已回滚的改动让额度消耗过快",
+   "source": "https://x.com/thsottiaux/status/2058280452851638313",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有付费 ChatGPT 套餐",
+   "reason": "未说明",
+   "source": "https://x.com/thsottiaux/status/2061106703446450392",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有付费套餐",
+   "reason": "24 小时内三次小故障",
+   "source": "https://x.com/thsottiaux/status/2062329981548802523",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "未说明",
+   "reason": "“双重重置”：立刻重置一次，再送一次自己用",
+   "source": "https://x.com/thsottiaux/status/2067399435009622521",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有 Codex 用户",
+   "reason": "排查额度消耗问题期间，免费送",
+   "source": "https://x.com/thsottiaux/status/2070653282440405046",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有人（硬重置）",
+   "reason": "额度消耗异常还在排查",
+   "source": "https://x.com/thsottiaux/status/2071381664853319742",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "未说明",
+   "reason": "额度消耗过快，另送一次自己用的重置",
+   "source": "https://x.com/thsottiaux/status/2071740419030053227",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "ChatGPT Work 和 Codex",
+   "reason": "未说明（新同事入职）",
+   "source": "https://x.com/thsottiaux/status/2075330198887940337",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "Codex 和 ChatGPT Work",
+   "reason": "未说明",
+   "source": "https://x.com/thsottiaux/status/2075641131002700120",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "ChatGPT Work 和 Codex",
+   "reason": "又一次，周末",
+   "source": "https://x.com/thsottiaux/status/2075820987833274448",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "voucher",
+   "scope": "所有人",
+   "reason": "活跃用户 700 万，每人一次自己用的重置",
+   "source": "https://x.com/thsottiaux/status/2076735790567338203",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有人",
+   "reason": "活跃用户 800 万",
+   "source": "https://x.com/thsottiaux/status/2077114635308986427",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "Codex 和 ChatGPT Work",
+   "reason": "活跃用户 900 万",
+   "source": "https://x.com/thsottiaux/status/2077607697487188198",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有付费用户",
+   "reason": "周末愉快",
+   "source": "https://x.com/thsottiaux/status/2078320950488297917",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "付费用户",
+   "reason": "活跃用户 1000 万",
+   "source": "https://x.com/thsottiaux/status/2079609157934886975",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有 Codex 和 ChatGPT Work 用户",
+   "reason": "前一晚几乎全球中断",
+   "source": "https://x.com/thsottiaux/status/2081096447718723984",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有付费用户",
+   "reason": "未说明",
+   "source": "https://x.com/thsottiaux/status/2081940052154933696",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有 Work 和 Codex 用户",
+   "reason": "和 GPT-5.6 Sol 额度调整一起宣布",
+   "source": "https://x.com/thsottiaux/status/2082317452755751098",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "Codex 和 ChatGPT Work",
+   "reason": "效率优化的一周",
+   "source": "https://x.com/thsottiaux/status/2083395449814229287",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有付费用户",
+   "reason": "庆祝 GPT-5.6 Sol 用量",
+   "source": "https://x.com/thsottiaux/status/2086188036493344823",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "付费 Work 和 Codex",
+   "reason": "兑现周一说好的重置",
+   "source": "https://x.com/thsottiaux/status/2086972802457063486",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "未说明",
+   "reason": "用户到 1500 万",
+   "source": "https://x.com/thsottiaux/status/2087706104814023111",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "voucher",
+   "scope": "每个 Codex 和 ChatGPT Work 用户",
+   "reason": "用户到 2000 万",
+   "source": "https://x.com/thsottiaux/status/2090766694897619318",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有人",
+   "reason": "额度消耗修复上线",
+   "source": "https://x.com/thsottiaux/status/2091688655828246890",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "未说明",
+   "reason": "没有公告，用户发现后 Tibo 回复确认",
+   "source": "https://x.com/thsottiaux/status/2092311059197808936",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有 Work 和 Codex 用户",
+   "reason": "未说明",
+   "source": "https://x.com/thsottiaux/status/2093014447833116908",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有付费用户",
+   "reason": "发布额度消耗修复说明",
+   "source": "https://x.com/thsottiaux/status/2093801758665715784",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有付费 Work 和 Codex",
+   "reason": "活跃用户 2500 万",
+   "source": "https://x.com/thsottiaux/status/2094251180121854309",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "voucher",
+   "scope": "Plus、Pro、Business",
+   "reason": "Astra 上线",
+   "source": "https://x.com/thsottiaux/status/2096035437299237298",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有人",
+   "reason": "Astra 周开始",
+   "source": "https://x.com/thsottiaux/status/2097174560412246215",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有付费用户",
+   "reason": "Astra 质量修复",
+   "source": "https://x.com/thsottiaux/status/2098685367058612394",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "voucher",
+   "scope": "Plus、Pro、Business",
+   "reason": "GPT-6 Sol 和 Luna 发布",
+   "source": "https://x.com/thsottiaux/status/2102463847714247142",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有人",
+   "reason": "未说明",
+   "source": "https://x.com/thsottiaux/status/2103911959544610829",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有付费 ChatGPT",
+   "reason": "GPT-6.1 Sol 开局不顺，致歉",
+   "source": "https://x.com/thsottiaux/status/2106131810921136451",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "未说明",
+   "reason": "社区投票决定",
+   "source": "https://x.com/thsottiaux/status/2107676072871600470",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "voucher",
+   "scope": "所有付费账号",
+   "reason": "活跃用户 4000 万，GPT-6 进 ChatGPT",
+   "source": "https://x.com/thsottiaux/status/2107913674593644711",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有人",
+   "reason": "未说明",
+   "source": "https://x.com/thsottiaux/status/2109132167112782291",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有人",
+   "reason": "连续活动第 8 天",
+   "source": "https://x.com/thsottiaux/status/2109873287853707513",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有人",
+   "reason": "连续活动第 10 天",
+   "source": "https://x.com/thsottiaux/status/2110595484180214059",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "未说明",
+   "reason": "未说明",
+   "source": "https://x.com/thsottiaux/status/2111492673890824348",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有人",
+   "reason": "连续活动第 15 天",
+   "source": "https://x.com/thsottiaux/status/2112432076767289678",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "未说明",
+   "reason": "连续活动第 18 天",
+   "source": "https://x.com/thsottiaux/status/2113492187770175603",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有人",
+   "reason": "连续活动第 20 天",
+   "source": "https://x.com/thsottiaux/status/2114237083652882932",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "未说明",
+   "reason": "连续活动第 21 天",
+   "source": "https://x.com/thsottiaux/status/2114588174249071102",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "未说明",
+   "reason": "未说明",
+   "source": "https://x.com/thsottiaux/status/2115330127886463244",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "voucher",
+   "scope": "未说明",
+   "reason": "连续活动第 26–28 天，分两次送自己用的重置",
+   "source": "https://x.com/thsottiaux/status/2116692529970311254",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "voucher",
+   "scope": "符合条件的账号",
+   "reason": "和 dots 更新一起送",
+   "source": "https://x.com/thsottiaux/status/2120999993079451919",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "voucher",
+   "scope": "Go、Plus、Pro、Business 各一次",
+   "reason": "GPT-6.2 计费出错，致歉",
+   "source": "https://x.com/thsottiaux/status/2125853628250599730",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "所有 Codex",
+   "reason": "全部生效（前一天宣布）",
+   "source": "https://x.com/thsottiaux/status/2127987172976529572",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "未说明",
+   "reason": "两天内第二次",
+   "source": "https://x.com/thsottiaux/status/2128395632465576043",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "voucher",
+   "scope": "约 50 万用户",
+   "reason": "“自己用的重置”功能灰度",
+   "source": "https://x.com/thsottiaux/status/2076418567143408112",
+   "confidence": "confirmed",
+   "partial": true
+  },
+  {
+   "provider": "codex",
+   "kind": "voucher",
+   "scope": "还没拿到 Astra 的付费用户，每天一次",
+   "reason": "Astra 权限没开通的补偿",
+   "source": "https://x.com/thsottiaux/status/2095651088502591861",
+   "confidence": "confirmed",
+   "partial": true
+  },
+  {
+   "provider": "codex",
+   "kind": "voucher",
+   "scope": "仅 ChatGPT Business",
+   "reason": "Business 团队专属",
+   "source": "https://x.com/thsottiaux/status/2125299248782778588",
+   "confidence": "confirmed",
+   "partial": true
+  },
+  {
+   "provider": "codex",
+   "kind": "voucher",
+   "scope": "所有用户",
+   "reason": "DevDay",
+   "source": "https://x.com/thsottiaux/status/2105120226027450685",
+   "confidence": "reported"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "未说明",
+   "reason": "未说明",
+   "source": "https://x.com/thsottiaux/status/2113162277688070445",
+   "confidence": "reported"
+  },
+  {
+   "provider": "claude",
+   "kind": "reset",
+   "scope": "所有用户",
+   "reason": "修复 Opus 4.7 长上下文请求没算进订阅额度的问题",
+   "source": "https://x.com/ClaudeDevs/status/2044868953206612154",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "claude",
+   "kind": "reset",
+   "scope": "所有订阅用户",
+   "reason": "发布三个 Claude Code 质量退化问题的复盘",
+   "source": "https://x.com/ClaudeDevs/status/2047371123185287223",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "claude",
+   "kind": "reset",
+   "scope": "所有人",
+   "reason": "周五重置，没有事故",
+   "source": "https://x.com/ClaudeDevs/status/2055347539923308703",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "claude",
+   "kind": "reset",
+   "scope": "Pro、Max",
+   "reason": "修复 Claude Code 会开出过多并行子代理、白白耗额度的问题",
+   "source": "https://x.com/ClaudeDevs/status/2061501787769893055",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "claude",
+   "kind": "reset",
+   "scope": "所有用户",
+   "reason": "未说明",
+   "source": "https://x.com/ClaudeDevs/status/2064464557951852643",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "claude",
+   "kind": "reset",
+   "scope": "所有用户",
+   "reason": "未说明",
+   "source": "https://x.com/ClaudeDevs/status/2065621176735646006",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "claude",
+   "kind": "reset",
+   "scope": "所有用户、所有套餐",
+   "reason": "每周额度 bug 修复之后",
+   "source": "https://x.com/ClaudeDevs/status/2068122937308426676",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "claude",
+   "kind": "reset",
+   "scope": "所有人",
+   "reason": "Fable 5 重新可用",
+   "source": "https://x.com/ClaudeDevs/status/2072429181565288665",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "claude",
+   "kind": "reset",
+   "scope": "所有用户",
+   "reason": "未说明",
+   "source": "https://x.com/ClaudeDevs/status/2075279141352706215",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "claude",
+   "kind": "reset",
+   "scope": "所有用户",
+   "reason": "未说明",
+   "source": "https://x.com/ClaudeDevs/status/2077603834453770467",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "claude",
+   "kind": "reset",
+   "scope": "所有用户",
+   "reason": "Fable 5.1 发布",
+   "source": "https://x.com/ClaudeDevs/status/2094856679250919746",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "claude",
+   "kind": "reset",
+   "scope": "约 3% 的 Pro、Max 用户",
+   "reason": "每周用量显示错误、有时挡住消息的 bug",
+   "source": "https://x.com/ClaudeDevs/status/2067802163498352929",
+   "confidence": "confirmed",
+   "partial": true
+  },
+  {
+   "provider": "claude",
+   "kind": "reset",
+   "scope": "Max 的每周额度",
+   "reason": "Fable 5.1 发布后，长周末",
+   "source": "https://x.com/lydiahallie/status/2095967323412930677",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "claude",
+   "kind": "voucher",
+   "scope": "Pro、Max、Team，每人一次",
+   "reason": "Opus 5.5 发布（5 小时额度也提高 20%）",
+   "source": "https://x.com/ClaudeDevs/status/2102438800836489554",
+   "confidence": "confirmed",
+   "until": "2026-10-22T23:59:00-07:00"
+  },
+  {
+   "provider": "claude",
+   "kind": "voucher",
+   "scope": "Pro 到 Enterprise，按订阅时长 1–3 次，只恢复 Fable 每周额度",
+   "reason": "Fable 5.2 发布",
+   "source": "https://x.com/bcherny/status/2119873095129550880",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "claude",
+   "kind": "voucher",
+   "scope": "Pro、Max、Ultra、Team，每人一次全额重置（所有模型、所有额度）",
+   "reason": "之前的问题多耗了大家的额度，作为补偿",
+   "source": "https://x.com/ClaudeDevs/status/2120275296637321476",
+   "confidence": "confirmed",
+   "until": "2026-12-10T14:00:00-08:00"
+  },
+  {
+   "provider": "antigravity",
+   "kind": "reset",
+   "scope": "所有人的 Gemini 每周额度（付费档另外 3 倍）",
+   "reason": "加额度、本周重置",
+   "source": "https://x.com/_mohansolo/status/2057331857755422922",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "antigravity",
+   "kind": "reset",
+   "scope": "所有付费套餐",
+   "reason": "每周额度再给 3 倍",
+   "source": "https://x.com/_mohansolo/status/2057656550286885284",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "antigravity",
+   "kind": "reset",
+   "scope": "所有人",
+   "reason": "根据 IDE 反馈",
+   "source": "https://x.com/_mohansolo/status/2057910616153882949",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "antigravity",
+   "kind": "reset",
+   "scope": "所有套餐",
+   "reason": "新增低算力的 Gemini 3.5 Flash 选项",
+   "source": "https://x.com/_mohansolo/status/2058740603563966758",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "antigravity",
+   "kind": "reset",
+   "scope": "所有模型",
+   "reason": "因为延迟",
+   "source": "https://x.com/_mohansolo/status/2059003439108198408",
+   "confidence": "reported"
+  },
+  {
+   "provider": "antigravity",
+   "kind": "reset",
+   "scope": "所有用户",
+   "reason": "新版 Gemini 3.5 Flash",
+   "source": "https://x.com/_mohansolo/status/2061960989143441735",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "antigravity",
+   "kind": "reset",
+   "scope": "所有人的 Gemini 每周额度",
+   "reason": "修复 Gemini 3.5 Flash 输出死循环",
+   "source": "https://x.com/_mohansolo/status/2068054113104069058",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "antigravity",
+   "kind": "reset",
+   "scope": "所有人的每周额度",
+   "reason": "Gemini 3.6 Flash 发布",
+   "source": "https://x.com/_mohansolo/status/2079636156589994347",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "antigravity",
+   "kind": "reset",
+   "scope": "Gemini 额度",
+   "reason": "Gemini 3.8 Flash 用量太大",
+   "source": "https://x.com/_mohansolo/status/2095568203799806235",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "antigravity",
+   "kind": "reset",
+   "scope": "所有人",
+   "reason": "修复上线",
+   "source": "https://x.com/_mohansolo/status/2100088051934601229",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "antigravity",
+   "kind": "reset",
+   "scope": "所有人的 Argon 和 Gemini 额度",
+   "reason": "新模型发布周",
+   "source": "https://x.com/_mohansolo/status/2111220356178751860",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "antigravity",
+   "kind": "reset",
+   "scope": "所有人的 Gemini 和 Argon 额度",
+   "reason": "本周更新，周末愉快",
+   "source": "https://x.com/_mohansolo/status/2118855362518675720",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "antigravity",
+   "kind": "reset",
+   "scope": "所有人的 Gemini 额度",
+   "reason": "发布很多的一周",
+   "source": "https://x.com/_mohansolo/status/2121380918355234957",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "antigravity",
+   "kind": "reset",
+   "scope": "所有人、所有模型",
+   "reason": "Antigravity 一周岁",
+   "source": "https://x.com/_mohansolo/status/2122836883877347836",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "antigravity",
+   "kind": "reset",
+   "scope": "所有人的 Gemini 额度",
+   "reason": "缓存优化让额度多用约 22%",
+   "source": "https://x.com/_mohansolo/status/2124070033534161407",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "antigravity",
+   "kind": "reset",
+   "scope": "所有人的 Gemini 额度、所有档",
+   "reason": "各档模型升级",
+   "source": "https://x.com/_mohansolo/status/2124960419429458207",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "antigravity",
+   "kind": "reset",
+   "scope": "所有用户的 Gemini 额度",
+   "reason": "感恩节",
+   "source": "https://x.com/_mohansolo/status/2125851902009311306",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "antigravity",
+   "kind": "reset",
+   "scope": "所有用户的 Gemini 额度",
+   "reason": "Gemini 3.8 Flash 和 Argon 下架，集中算力",
+   "source": "https://x.com/_mohansolo/status/2127648858826223888",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "antigravity",
+   "kind": "reset",
+   "scope": "所有人的 Gemini 额度",
+   "reason": "周活跃用户到 500 万",
+   "source": "https://x.com/_mohansolo/status/2129336314948681895",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "antigravity",
+   "kind": "reset",
+   "scope": "所有人的 Gemini 每周额度",
+   "reason": "额度面板上线、Antigravity 2.0",
+   "source": "https://x.com/_anshulr/status/2065159034869830019",
+   "confidence": "confirmed"
+  }
+ ]
+}
