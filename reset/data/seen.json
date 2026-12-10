@@ -1,4 +1,17 @@
 {
  "note": "自动更新判断过的 X 帖子：编号 → 结果。这里有的不会再问 AI；想重新判断某条就删掉它。",
- "ids": {}
+ "ids": {
+  "2123505331531882923": "not_reset codex",
+  "2123848516581892181": "not_reset antigravity",
+  "2123928765860639107": "not_reset antigravity",
+  "2124922313019953319": "not_reset codex",
+  "2124971131312734707": "not_reset antigravity",
+  "2124994672682733856": "duplicate antigravity",
+  "2125641696377712968": "not_reset antigravity",
+  "2125784147889393806": "duplicate codex",
+  "2125854270289240346": "duplicate antigravity",
+  "2127647342405054646": "not_reset codex",
+  "2129338428642980244": "duplicate antigravity",
+  "2130793015321215148": "not_reset antigravity"
+ }
 }

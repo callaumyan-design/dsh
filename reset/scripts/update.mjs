@@ -143,7 +143,12 @@ async function main() {
   output('added', 0);
   if (!candidates.length) return;
   if (DRY || (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN)) {
-    console.warn(DRY ? '（--dry-run：不判断、不改文件）' : '⚠ 没有设置 ANTHROPIC_API_KEY，不判断、不改文件');
+    if (DRY) console.warn('（--dry-run：不判断、不改文件）');
+    else {
+      // 在 Actions 页面上显示成黄色警告，方便发现
+      console.log('::warning::没有设置 ANTHROPIC_API_KEY：找到了候选帖子，但没法判断，这次没有更新数据');
+      summary(`⚠ 没有设置 ANTHROPIC_API_KEY，${candidates.length} 条候选帖子没有判断。到仓库 Settings → Secrets and variables → Actions 里加上它。`);
+    }
     return;
   }
 
