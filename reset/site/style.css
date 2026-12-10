@@ -150,19 +150,28 @@ h1 { order: -1; margin: 0; font-size: 1.05rem; font-weight: 600; letter-spacing:
   opacity: 0.55;
   pointer-events: none;
 }
-.cal-day.today .num { /* 今天：日期数字放进一个红色圆点 */
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.9em;
-  height: 1.9em;
-  margin: -0.45em 0 0 -0.45em;
-  padding: 0 0.3em;
-  border-radius: 999px;
+.cal-day.today:not(.painted) { background: var(--rose); } /* 今天：整格涂成红色 */
+.cal-day.today .num { color: var(--rose-ink); font-weight: 600; text-shadow: none; }
+.cal-day.today.painted::after { /* 今天正好有重置：保留各家的颜色，外加一圈红边 */
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 3px solid var(--rose);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.cal-day.today .mark { background: var(--sheet); }
+.cal-wd.now { position: relative; color: var(--rose); font-weight: 700; } /* 今天那一列的星期标题 */
+.cal-wd.now::after {
+  content: "";
+  position: absolute;
+  left: 0.6rem;
+  bottom: -0.1rem;
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
   background: var(--rose);
-  color: var(--rose-ink);
-  font-weight: 600;
-  text-shadow: none;
 }
 
 /* 发生过重置：整格涂满；几家同一天就斜着分开（--split 由页面算好） */
@@ -214,7 +223,7 @@ footer a { color: var(--muted); }
   .cal { gap: 3px; }
   .cal-wd { padding: 0 0 0.2rem; text-align: center; }
   .cal-day { padding: 0.3rem; border-radius: 9px; }
-  .cal-day.today .num { margin: -0.15em 0 0 -0.15em; }
+  .cal-wd.now::after { left: calc(50% - 0.2rem); }
   .mark { padding: 0.05rem 0.1rem; border-radius: 5px; font-size: 0.72rem; }
   .nav { gap: 0.3rem; }
   .nav button { min-width: 2.5rem; height: 2.5rem; }
