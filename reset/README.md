@@ -34,7 +34,21 @@
 
 试过但没有用上的：“刚重置完一两天内更容易再来一次”的间隔系数（回测没变准）。结论是能预测“这段时间多不多”，猜不准具体哪一天。特殊日子的倍数是看过历史后定的，回测对它偏乐观。
 
-## 加一条新记录
+## 自动更新
+
+`.github/workflows/reset-update.yml` 每天北京时间 09:23 和 21:23 跑一次 `scripts/update.mjs`：
+
+1. 抓下面「数据来源」里那几个追踪站的页面，挑出最近 21 天里还没收录、也没判断过的 X 帖子；
+2. 把帖子附近的文字、前后三天已有的记录交给 Claude 判断：是不是一次新的重置、哪一家、发给谁、为什么；
+3. 是的话追加到 `site/resets.json`，两家以上追踪站都有的记 `confirmed`，否则记 `reported`；
+4. 判断过的帖子（不管结果）都记进 `data/seen.json`，以后不再问。觉得判断错了：在 `resets.json` 里删掉那条（或手动补上），想让 AI 重判就把编号从 `seen.json` 删掉；
+5. 新数据先过 `lib.validate` 和 `npm test`，不通过就整个放弃，不会写坏；有新记录才提交到 main 并触发 `reset.yml` 重新发布。
+
+需要仓库 Secrets 里的 `ANTHROPIC_API_KEY`（和热榜周刊共用）。在 Actions 页面可以手动运行，能填往前看多少天。本地试跑：`node scripts/update.mjs --dry-run` 只列出候选，不调 AI、不改文件。
+
+页面放在别处（比如 callaum.com 的副本）时，会先去 `https://callaumyan-design.github.io/dsh/reset/resets.json` 取最新数据，取不到才用自带的那份，所以副本不用跟着重新发布。
+
+## 手动加一条记录
 
 编辑 `site/resets.json` 的 `events`，加一个对象：
 
@@ -78,6 +92,8 @@
 - `site/app.js`：读数据、画日历
 - `site/lib.js`：时间换算、预测模型、回测（纯函数，有测试）
 - `site/resets.json`：数据
-- `test/lib.test.js`：`npm test` 运行
+- `scripts/update.mjs`、`scripts/sources.mjs`：自动更新（抓追踪站、问 Claude、写数据）
+- `data/seen.json`：自动更新判断过的帖子
+- `test/`：`npm test` 运行
 
 本地预览：`npm run preview`，然后打开 <http://localhost:8080/>（页面用了 ES 模块，直接双击打不开）。

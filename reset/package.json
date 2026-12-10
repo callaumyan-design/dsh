@@ -9,6 +9,10 @@
   },
   "scripts": {
     "test": "node --test test/*.test.js",
-    "preview": "python3 -m http.server 8080 --directory site"
+    "preview": "python3 -m http.server 8080 --directory site",
+    "update": "node scripts/update.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.11.0"
   }
 }

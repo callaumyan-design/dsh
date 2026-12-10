@@ -12,10 +12,24 @@ let providerOf = {};
 let eventsByDay = new Map(); // day → 记录（带 time）
 let fcByDay = new Map(); // day → [{ provider, p }]
 
-async function load() {
-  const res = await fetch('resets.json', { cache: 'no-cache' });
+// 别处（比如 callaum.com）放的是发布时的副本；数据每天自动更新在 GitHub 网站上，所以先去那里取最新的，取不到再用自带的。
+const LIVE = 'https://callaumyan-design.github.io/dsh/reset/resets.json';
+
+async function fetchData(url, timeout) {
+  const res = await fetch(url, { cache: 'no-cache', signal: AbortSignal.timeout(timeout) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = await res.json();
+  return res.json();
+}
+
+const newer = (a, b) => (a.events.length !== b.events.length ? a.events.length > b.events.length : a.updated > b.updated);
+
+async function load() {
+  const remote = new URL(LIVE).origin === location.origin
+    ? Promise.resolve(null)
+    : fetchData(LIVE, 6000).then((d) => (lib.validate(d).length ? null : d)).catch(() => null);
+  const [local, live] = await Promise.all([fetchData('resets.json', 15000).catch((err) => err), remote]);
+  if (local instanceof Error && !live) throw local;
+  const data = local instanceof Error || (live && newer(live, local)) ? live : local;
   const errors = lib.validate(data);
   if (errors.length) console.warn('数据有问题：', errors);
   return data;
