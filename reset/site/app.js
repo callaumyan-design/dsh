@@ -2,28 +2,15 @@ import * as lib from './lib.js';
 
 const $ = (sel) => document.querySelector(sel);
 const HORIZON = 92; // 预测多少天
+const SHOW_P = 0.3; // 单日概率到这个数才在日历上标出来
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const KIND = { reset: '直接重置', voucher: '发了自己领的重置' };
-const ptFormat = new Intl.DateTimeFormat('zh-CN', {
-  timeZone: 'America/Los_Angeles', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
-});
+const KIND = { reset: '直接重置', voucher: '发了一次自己领的重置' };
 
-const state = {
-  data: null,
-  today: lib.todayBJ(),
-  month: null, // { y, m }
-  enabled: new Set(),
-  selected: null,
-  showAll: false,
-};
-let byProvider = {}; // id → 记录（带 time、day）
-let eventsByDay = new Map(); // day → 记录
-let fcByDay = new Map(); // day → [{ provider, p, rate, factors }]
-let summaries = {}; // id → summarize() 的结果
+const state = { data: null, today: lib.todayBJ(), month: null, selected: null };
 let providerOf = {};
-
-// ---- 加载 ----
+let eventsByDay = new Map(); // day → 记录（带 time）
+let fcByDay = new Map(); // day → [{ provider, p }]
 
 async function load() {
   const res = await fetch('resets.json', { cache: 'no-cache' });
@@ -38,17 +25,13 @@ function prepare(data) {
   state.data = data;
   providerOf = Object.fromEntries(data.providers.map((p) => [p.id, p]));
   for (const p of data.providers) {
-    state.enabled.add(p.id);
-    byProvider[p.id] = lib.eventsOf(data.events, p.id);
-    for (const e of byProvider[p.id]) {
+    for (const e of lib.eventsOf(data.events, p.id)) {
       if (!eventsByDay.has(e.day)) eventsByDay.set(e.day, []);
       eventsByDay.get(e.day).push(e);
     }
-    const fc = lib.forecast(data, p.id, state.today, HORIZON);
-    summaries[p.id] = { ...lib.summarize(fc), rate: fc[0].rate };
-    for (const f of fc) {
+    for (const f of lib.forecast(data, p.id, state.today, HORIZON)) {
       if (!fcByDay.has(f.day)) fcByDay.set(f.day, []);
-      fcByDay.get(f.day).push({ provider: p.id, ...f });
+      fcByDay.get(f.day).push({ provider: p.id, p: f.p });
     }
   }
   for (const list of eventsByDay.values()) list.sort((a, b) => a.time - b.time);
@@ -57,93 +40,20 @@ function prepare(data) {
   state.selected = state.today;
 }
 
-// ---- 小部件 ----
-
-const initial = (p) => p.company[0];
-const chip = (e) => {
-  const p = providerOf[e.provider];
-  return `<i class="chip chip-${e.kind}" style="--c:${p.color}" title="${esc(`${p.name}：${KIND[e.kind]}`)}">${esc(initial(p))}</i>`;
-};
 const fmtDay = (d) => {
   const [, m, dd] = lib.fromDay(d).split('-');
-  return `${Number(m)} 月 ${Number(dd)} 日（${lib.WEEKDAYS[lib.weekday(d)]}）`;
+  return `${Number(m)} 月 ${Number(dd)} 日 ${lib.WEEKDAYS[lib.weekday(d)]}`;
 };
-const shortTime = (ms) => lib.formatBJ(ms).slice(5).replace('-', '/');
+const name = (p) => `<span class="full">${esc(p.name)}</span><span class="short">${esc(p.short)}</span>`;
 
-function eventLine(e) {
-  const p = providerOf[e.provider];
-  const tags = [];
-  if (e.partial) tags.push('<span class="tag">只发给部分人</span>');
-  if (e.confidence === 'reported') tags.push('<span class="tag">只有一家追踪站记录</span>');
-  if (e.until) tags.push(`<span class="tag">领取截止 ${esc(lib.formatBJ(Date.parse(e.until)).slice(5))}</span>`);
-  return `<li class="event">
-    ${chip(e)}
-    <div>
-      <div><b>${esc(p.name)}</b> · ${KIND[e.kind]} · <time datetime="${new Date(e.time).toISOString()}">${esc(lib.formatBJ(e.time))}</time>
-        <span class="muted">（美西 ${esc(ptFormat.format(e.time))}）</span></div>
-      <div>${esc(e.reason)}</div>
-      <div class="muted">范围：${esc(e.scope)} · <a href="${esc(e.source)}" rel="noopener" target="_blank">原帖</a> ${tags.join(' ')}</div>
-    </div>
-  </li>`;
-}
+/** 这天涂哪几家：发给所有人的重置（只发给少数人的不涂），每家一次。 */
+const paintedOn = (day) => [...new Set((eventsByDay.get(day) ?? []).filter((e) => !e.partial).map((e) => e.provider))];
+const likelyOn = (day) => (day >= state.today ? (fcByDay.get(day) ?? []).filter((f) => f.p >= SHOW_P) : []);
 
-// ---- 顶部提醒：还能领的重置、今天的重置 ----
-
-function renderNotice() {
-  const now = Date.now();
-  const items = [];
-  for (const e of state.data.events) {
-    if (!e.until) continue;
-    const end = Date.parse(e.until);
-    if (end <= now) continue;
-    const p = providerOf[e.provider];
-    const hours = (end - now) / 3600000;
-    const left = hours < 48 ? `还剩 ${Math.max(1, Math.floor(hours))} 小时` : `还剩 ${Math.floor(hours / 24)} 天`;
-    items.push(`<p class="notice notice-voucher">${chip({ ...e })}
-      <span><b>${esc(p.name)}</b> 有一次可以自己领的重置还没过期：${esc(e.scope)}。截止北京时间 ${esc(lib.formatBJ(end))}（${left}）。
-      <a href="${esc(e.source)}" rel="noopener" target="_blank">原帖</a></span></p>`);
-  }
-  const todays = (eventsByDay.get(state.today) ?? []).filter((e) => !e.partial);
-  for (const e of todays) {
-    items.push(`<p class="notice">${chip(e)}<span><b>${esc(providerOf[e.provider].name)}</b> 今天 ${esc(lib.formatBJ(e.time).slice(11))} 刚${e.kind === 'reset' ? '重置过' : '发了自己领的重置'}：${esc(e.reason)}。<a href="${esc(e.source)}" rel="noopener" target="_blank">原帖</a></span></p>`);
-  }
-  $('#notice').innerHTML = items.join('');
-}
-
-// ---- 每家一张卡片 ----
-
-function renderCards() {
-  $('#cards').innerHTML = state.data.providers.map((p) => {
-    const evs = byProvider[p.id].filter((e) => !e.partial);
-    const last = evs.at(-1);
-    const s = summaries[p.id];
-    const count = (n) => new Set(evs.filter((e) => e.day > state.today - n && e.day <= state.today).map((e) => e.day)).size;
-    const best14 = lib.summarize(lib.forecast(state.data, p.id, state.today, 14)).best;
-    const bestWhy = best14.factors.filter((f) => f.factor >= 1.3).map((f) => f.label);
-    return `<article class="card pcard" style="--c:${p.color}">
-      <h2><i class="dot"></i>${esc(p.name)} <small>${esc(p.company)}</small></h2>
-      <div class="big">
-        <div><b>${lib.pct(s.within[7])}</b><span>7 天内有重置</span></div>
-        <div><b>${lib.pct(s.within[30])}</b><span>30 天内</span></div>
-      </div>
-      <dl class="facts">
-        <dt>上次</dt><dd>${last ? `${esc(shortTime(last.time))}（${lib.ago(state.today - last.day)}）<br><span class="muted">${esc(last.reason)}</span>` : '没有记录'}</dd>
-        <dt>频率</dt><dd>近 30 天 ${count(30)} 天有重置，近 90 天 ${count(90)} 天<br><span class="muted">按最近的节奏，大约每 ${lib.everyDays(s.rate)} 一次</span></dd>
-        <dt>两周内最可能</dt><dd>${esc(fmtDay(best14.day))}，${lib.pct(best14.p)}${bestWhy.length ? `<br><span class="muted">${esc(bestWhy.join('、'))}</span>` : ''}</dd>
-      </dl>
-      <p class="muted small">${esc(p.who)}宣布。${esc(p.note)}。</p>
-    </article>`;
-  }).join('');
-}
-
-// ---- 日历 ----
-
-function renderFilters() {
-  $('#filters').innerHTML = '<legend class="sr-only">显示哪几家</legend>' + state.data.providers.map((p) => `
-    <label class="filter" style="--c:${p.color}">
-      <input type="checkbox" value="${esc(p.id)}" ${state.enabled.has(p.id) ? 'checked' : ''}>
-      <i class="dot"></i>${esc(p.name)}
-    </label>`).join('');
+function renderKeys() {
+  $('#keys').innerHTML = state.data.providers
+    .map((p) => `<span><i class="sw" style="--c:${p.color}"></i>${esc(p.name)}</span>`)
+    .join('') + '<span><i class="sw sw-likely"></i>概率较高</span>';
 }
 
 function monthBounds() {
@@ -163,21 +73,25 @@ function renderCalendar() {
 
   const head = ['一', '二', '三', '四', '五', '六', '日'].map((w) => `<div class="cal-wd" role="columnheader">${w}</div>`).join('');
   const cells = lib.monthGrid(y, m).map(({ day, inMonth }) => {
-    const evs = (eventsByDay.get(day) ?? []).filter((e) => state.enabled.has(e.provider));
-    const fcs = day >= state.today ? (fcByDay.get(day) ?? []).filter((f) => state.enabled.has(f.provider)) : [];
-    const occ = [...new Set(state.data.providers.flatMap((p) => lib.occasionsOn(state.data.occasions, p.id, day).map((o) => o.label)))];
-    const cls = ['cal-day', inMonth ? '' : 'out', day === state.today ? 'today' : '', day === state.selected ? 'selected' : '', day < state.today ? 'past' : ''].filter(Boolean).join(' ');
-    const label = [fmtDay(day), ...evs.map((e) => `${providerOf[e.provider].name}${KIND[e.kind]}`), ...fcs.map((f) => `${providerOf[f.provider].name} ${lib.pct(f.p)}`), ...occ].join('，');
-    const bars = fcs.map((f) => {
-      const p = providerOf[f.provider];
-      const alpha = Math.min(1, 0.12 + f.p * 2);
-      return `<span class="pbar" style="--c:${p.color};--a:${alpha.toFixed(2)}"><i>${esc(initial(p))}</i>${lib.pct(f.p)}</span>`;
-    }).join('');
+    const painted = paintedOn(day).map((id) => providerOf[id]);
+    const likely = likelyOn(day);
+    const cls = ['cal-day', inMonth ? '' : 'out', day === state.today ? 'today' : '', day === state.selected ? 'selected' : '', painted.length ? 'painted' : ''].filter(Boolean).join(' ');
+    const label = [
+      fmtDay(day),
+      ...painted.map((p) => `${p.name} 重置`),
+      ...likely.map((f) => `${providerOf[f.provider].name} 可能重置，${lib.pct(f.p)}`),
+    ].join('，');
+    const fills = painted.length
+      ? `<span class="fills">${painted.map((p) => `<span class="fill" style="--c:${p.color}">${name(p)}</span>`).join('')}</span>`
+      : '';
+    const marks = likely.length
+      ? `<span class="likely">${likely.map((f) => {
+        const p = providerOf[f.provider];
+        return `<span class="mark" style="--c:${p.color}">${name(p)} ${lib.pct(f.p)}</span>`;
+      }).join('')}</span>`
+      : '';
     return `<button type="button" role="gridcell" class="${cls}" data-day="${day}" aria-label="${esc(label)}" ${day === state.selected ? 'aria-selected="true"' : ''}>
-      <span class="num">${Number(lib.fromDay(day).slice(8))}</span>
-      ${occ.length ? `<span class="occ">${esc(occ[0])}</span>` : ''}
-      ${evs.length ? `<span class="chips">${evs.map(chip).join('')}</span>` : ''}
-      ${bars ? `<span class="pbars">${bars}</span>` : ''}
+      ${fills}<span class="num">${Number(lib.fromDay(day).slice(8))}</span>${marks}
     </button>`;
   }).join('');
   $('#cal').innerHTML = head + cells;
@@ -186,71 +100,24 @@ function renderCalendar() {
 
 function renderDetail() {
   const day = state.selected;
-  if (day == null) {
-    $('#detail').innerHTML = '';
-    return;
-  }
-  const evs = (eventsByDay.get(day) ?? []).filter((e) => state.enabled.has(e.provider));
-  const fcs = day >= state.today ? (fcByDay.get(day) ?? []).filter((f) => state.enabled.has(f.provider)) : [];
+  const evs = eventsByDay.get(day) ?? [];
   let html = `<h3>${esc(fmtDay(day))}${day === state.today ? ' · 今天' : ''}</h3>`;
-  if (evs.length) html += `<ul class="events">${evs.map(eventLine).join('')}</ul>`;
-  else if (day < state.today) html += '<p class="muted">这天没有重置。</p>';
-  if (fcs.length) {
-    html += `<p class="muted">${day === state.today ? '今天' : '这天'}的预测：</p><ul class="fcs">` + fcs.map((f) => {
-      const p = providerOf[f.provider];
-      const base = 1 - Math.exp(-f.rate);
-      const parts = f.factors.filter((x) => Math.abs(x.factor - 1) >= 0.05).map((x) => `${esc(x.label)} ×${x.factor.toFixed(1)}`);
-      return `<li><i class="dot" style="--c:${p.color}"></i><b>${esc(p.name)}</b> ${lib.pct(f.p)}
-        <span class="muted">（平时一天 ${lib.pct(base)}${parts.length ? `；${parts.join('；')}` : ''}）</span></li>`;
+  if (evs.length) {
+    html += '<ul>' + evs.map((e) => {
+      const p = providerOf[e.provider];
+      const extra = e.partial ? '（只发给部分人）' : '';
+      return `<li><i class="sw" style="--c:${p.color}"></i><b>${esc(p.name)}</b> ${esc(lib.formatBJ(e.time).slice(11))} ${KIND[e.kind]}${extra}：${esc(e.reason)}
+        <a href="${esc(e.source)}" rel="noopener" target="_blank">原帖</a></li>`;
     }).join('') + '</ul>';
-  } else if (day >= state.today + HORIZON) {
-    html += '<p class="muted">只预测未来 ' + HORIZON + ' 天。</p>';
+  } else if (day < state.today) {
+    html += '<p class="muted">这天没有重置。</p>';
+  }
+  if (day >= state.today && day < state.today + HORIZON) {
+    const fcs = fcByDay.get(day) ?? [];
+    html += `<p class="muted">预测这天重置的概率：${fcs.map((f) => `${esc(providerOf[f.provider].name)} ${lib.pct(f.p)}`).join('，')}</p>`;
   }
   $('#detail').innerHTML = html;
 }
-
-// ---- 全部记录 ----
-
-function renderList() {
-  const all = state.data.events
-    .filter((e) => state.enabled.has(e.provider))
-    .map((e) => ({ ...e, time: lib.eventTime(e) }))
-    .sort((a, b) => b.time - a.time);
-  const shown = state.showAll ? all : all.slice(0, 20);
-  let html = '';
-  let month = '';
-  for (const e of shown) {
-    const mm = lib.formatBJ(e.time).slice(0, 7);
-    if (mm !== month) {
-      if (month) html += '</ul>';
-      month = mm;
-      html += `<h3>${Number(mm.slice(0, 4))} 年 ${Number(mm.slice(5))} 月</h3><ul class="events">`;
-    }
-    html += eventLine(e);
-  }
-  if (month) html += '</ul>';
-  if (!state.showAll && all.length > shown.length) html += `<button type="button" class="more" id="more">显示全部 ${all.length} 条</button>`;
-  $('#list').innerHTML = html || '<p class="muted">没有选中的厂商。</p>';
-}
-
-// ---- 回测表 ----
-
-function renderBacktest() {
-  const rows = state.data.providers.map((p) => {
-    const r = lib.backtest(state.data, p.id, state.today);
-    if (!r) return '';
-    const verdict = r.skill > 0.05 ? '比平均频率准' : r.skill > -0.02 ? '和平均频率差不多' : '不如平均频率';
-    return `<tr><th scope="row"><i class="dot" style="--c:${p.color}"></i>${esc(p.name)}</th>
-      <td>${r.samples}</td><td>${lib.pct(r.observed)}</td><td>${lib.pct(r.predicted)}</td>
-      <td>${(r.skill * 100).toFixed(0)}%<br><span class="muted">${verdict}</span></td></tr>`;
-  }).join('');
-  $('#backtest').innerHTML = `<div class="table-wrap"><table>
-    <thead><tr><th scope="col">厂商</th><th scope="col">检验了几天</th><th scope="col">实际有重置的比例</th><th scope="col">模型平均给的概率</th><th scope="col">提升</th></tr></thead>
-    <tbody>${rows}</tbody></table></div>
-    <p class="muted small">“提升”= 1 − 模型的 Brier 分数 ÷ 平均频率的 Brier 分数，大于 0 就是比单纯按平均频率猜更准。后两列越接近，说明预测整体不偏高也不偏低。</p>`;
-}
-
-// ---- 交互 ----
 
 function shiftMonth(n) {
   const idx = state.month.y * 12 + state.month.m - 1 + n;
@@ -274,36 +141,19 @@ function bind() {
     renderCalendar();
     $(`[data-day="${state.selected}"]`)?.focus();
   });
-  $('#filters').addEventListener('change', (ev) => {
-    const id = ev.target.value;
-    if (ev.target.checked) state.enabled.add(id);
-    else state.enabled.delete(id);
-    renderCalendar();
-    renderList();
-  });
-  $('#list').addEventListener('click', (ev) => {
-    if (ev.target.id !== 'more') return;
-    state.showAll = true;
-    renderList();
-  });
 }
 
 async function main() {
   try {
     prepare(await load());
   } catch (err) {
-    $('#cards').innerHTML = `<p class="message-error">数据加载失败：${esc(err.message)}</p>`;
+    $('#cal').innerHTML = `<p class="error">数据加载失败：${esc(err.message)}</p>`;
     return;
   }
-  $('#footer').insertAdjacentHTML('beforeend', ` 数据更新到 ${esc(state.data.updated)}。`);
-  renderNotice();
-  renderCards();
-  renderFilters();
+  $('#updated').textContent = `，数据更新到 ${state.data.updated}`;
+  renderKeys();
   renderCalendar();
-  renderList();
   bind();
-  // 回测要把过去每一天都算一遍，放到页面画完之后
-  setTimeout(renderBacktest, 0);
 }
 
 main();

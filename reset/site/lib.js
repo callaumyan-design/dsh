@@ -54,7 +54,7 @@ export function validate(data) {
   if (!ids.size) errors.push('没有 providers');
   for (const p of data.providers ?? []) {
     if (!/^[a-z][a-z0-9-]*$/.test(p.id ?? '')) errors.push(`provider id 不合法：${p.id}`);
-    if (!p.name || !p.color || !/^\d{4}-\d{2}-\d{2}$/.test(p.since ?? '')) errors.push(`provider ${p.id} 缺 name / color / since`);
+    if (!p.name || !p.short || !p.color || !/^\d{4}-\d{2}-\d{2}$/.test(p.since ?? '')) errors.push(`provider ${p.id} 缺 name / short / color / since`);
   }
   const seen = new Set();
   for (const e of data.events ?? []) {

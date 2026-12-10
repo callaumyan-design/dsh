@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>AI 额度重置日历</title>
-<meta name="claude:search" content="一个月历式页面，记录 Codex、Claude、Antigravity 历次临时给所有用户重置用量额度的日子，并给出未来每天发生重置的概率预测。每家一张卡片显示 7 天和 30 天内重置的可能性，日历格子里用彩色小条标出概率，点某一天能看原帖和计算过程。也叫额度重置追踪器、rate limit reset tracker。">
-<meta name="description" content="Codex、Claude、Antigravity 历次给所有人重置用量额度的日历，附下次重置的概率预测">
+<meta name="claude:search" content="一个月历页面，把 Codex、Claude、Antigravity 历次临时给所有用户重置用量额度的日子整格涂上各家的颜色，并用虚线框标出未来重置概率较高的日子。点某一天能看原帖和原因。也叫额度重置追踪器、rate limit reset tracker。">
+<meta name="description" content="Codex、Claude、Antigravity 历次给所有人重置用量额度的日历，附重置概率较高的日子">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
@@ -17,16 +17,11 @@
     <!-- 上一级就是所在网站的首页 -->
     <a class="back" href="../">← 首页</a>
     <h1>AI 额度重置日历</h1>
-    <p class="lead">各家临时给所有人把用量额度清零（“发放重置”）的记录和预测。不包括每 5 小时、每周固定的那种刷新。时间都是北京时间。</p>
+    <p class="lead">各家临时给所有人把用量额度清零的日子（每 5 小时、每周固定的刷新不算）。涂色的是已经发生的重置；虚线框是预测：某天重置概率到 30% 以上才标出来，各家哪天重置很随机，单日概率很少更高。时间按北京时间，点一天看详情。</p>
+    <p class="keys" id="keys"></p>
   </header>
 
-  <section id="notice" aria-live="polite"></section>
-
-  <section id="cards" class="cards" aria-label="各家预测">
-    <p class="muted">正在加载…</p>
-  </section>
-
-  <section class="card" aria-labelledby="cal-title">
+  <section class="cal-wrap" aria-labelledby="cal-title">
     <div class="cal-head">
       <h2 id="cal-title">日历</h2>
       <div class="cal-nav">
@@ -35,40 +30,12 @@
         <button type="button" id="next" aria-label="下个月">›</button>
       </div>
     </div>
-    <fieldset class="filters" id="filters">
-      <legend class="sr-only">显示哪几家</legend>
-    </fieldset>
-    <div class="legend muted">
-      <span><i class="chip chip-reset">O</i> 直接重置</span>
-      <span><i class="chip chip-voucher">O</i> 发了自己领的重置</span>
-      <span><i class="bar-demo"></i> 预测概率（颜色越深越可能）</span>
-    </div>
     <div class="cal" id="cal" role="grid" aria-labelledby="cal-title"></div>
     <div class="detail" id="detail" aria-live="polite"></div>
   </section>
 
-  <section class="card" aria-labelledby="list-title">
-    <h2 id="list-title">全部记录</h2>
-    <div id="list"></div>
-  </section>
-
-  <section class="card method" aria-labelledby="method-title">
-    <h2 id="method-title">预测是怎么算的</h2>
-    <p>每家的重置看成一个频率会慢慢变化的随机事件。某天发生重置的概率由三样东西相乘得出：</p>
-    <ol>
-      <li><b>最近的频率</b>：最近的重置权重大，30 天前的一次只算半次；样本少时往“两周一次”靠一点。</li>
-      <li><b>星期几</b>：这家历史上在星期几宣布得多（平滑得很重，影响很小）。</li>
-      <li><b>特殊日子</b>：产品周年、感恩节、圣诞、元旦，按历史经验放大 1.5–3 倍。</li>
-    </ol>
-    <p>“7 天内”是把未来 7 天每天的概率合起来，算至少来一次的可能。</p>
-    <h3>回测：用过去的数据检验</h3>
-    <p>假装站在过去的每一天，只用那天以前的记录预测“接下来 7 天会不会有重置”，再和实际对照。对照组是“按这家开始以来的平均频率猜”。</p>
-    <div id="backtest"></div>
-    <p class="muted">结论：能预测的是“这段时间多不多”，猜不准具体哪一天。各家都是临时决定的，大多跟故障补偿、新模型发布、用户数里程碑有关，这些事本身就没法提前知道。特殊日子的倍数是看过历史后定的，回测对它偏乐观。</p>
-  </section>
-
-  <footer id="footer">
-    数据整理自 <a href="https://nextreset.org/" rel="noopener">nextreset.org</a>、<a href="https://codexresets.net/" rel="noopener">codexresets.net</a>、<a href="https://opentherank.com/codex-reset/" rel="noopener">opentherank.com</a>、<a href="https://claude-resets.com/" rel="noopener">claude-resets.com</a>、<a href="https://costgoat.com/resets/claude" rel="noopener">costgoat.com</a>、<a href="https://gemini-resets.com/" rel="noopener">gemini-resets.com</a>、<a href="https://whenaireset.com/" rel="noopener">whenaireset.com</a>，每条都附原帖链接，时间从帖子编号算出。预测只是统计上的猜测，不代表官方安排。
+  <footer>
+    数据整理自 <a href="https://nextreset.org/" rel="noopener">nextreset.org</a>、<a href="https://codexresets.net/" rel="noopener">codexresets.net</a>、<a href="https://claude-resets.com/" rel="noopener">claude-resets.com</a>、<a href="https://gemini-resets.com/" rel="noopener">gemini-resets.com</a>、<a href="https://whenaireset.com/" rel="noopener">whenaireset.com</a> 等追踪站，每条都有原帖。预测只是统计上的猜测<span id="updated"></span>。
   </footer>
 </main>
 </body>
