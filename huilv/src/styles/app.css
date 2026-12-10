@@ -49,6 +49,11 @@
   --gutter-r: max(16px, env(safe-area-inset-right, 0px));
 }
 
+/* 横屏时状态栏在侧边竖条里（iPhone Duo）：顶部安全区和侧边重复，顶部只留一点边距，见 src/lib/safeArea.ts */
+:root.side-status {
+  --safe-top: 8px;
+}
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']):not([data-app-theme='light']) {
     --bg: #0e1014;
@@ -301,12 +306,12 @@ button:disabled {
 }
 
 /*
- * 触屏的两栏（iPhone Duo 展开横握、平板横屏）：两栏等宽，中间 32px 的空隙正好在屏幕正中，
- * 折叠屏的折痕落在空隙里，不会压在数字上
+ * 触屏的两栏（iPhone Duo 展开横握、平板横屏）：中间 32px 的空隙对准屏幕正中线（不是内容区的中线），
+ * 折叠屏的折痕落在空隙里，不会压在数字上。左右安全区不一样宽时（状态栏在一侧的竖条里），两栏宽度也跟着不一样
  */
 @media (pointer: coarse) {
   .wide-body {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: calc(min(50vw, 640px) - max(24px, env(safe-area-inset-left, 0px)) - 16px) minmax(0, 1fr);
     column-gap: 32px;
   }
 }
@@ -1297,11 +1302,11 @@ button.row.is-active:hover {
 @media (pointer: coarse) {
   .app.is-wide .sheet-layer {
     justify-content: flex-end;
-    padding-right: 24px;
+    padding-right: max(24px, env(safe-area-inset-right, 0px));
   }
   .app.is-wide .sheet {
-    width: calc(50% - 28px);
-    max-width: none;
+    width: calc(50vw - 16px - max(24px, env(safe-area-inset-right, 0px)));
+    max-width: 560px;
   }
 }
 

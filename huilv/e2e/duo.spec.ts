@@ -208,3 +208,50 @@ test('展开后竖着拿且报告了横向折痕：键盘正好占下半块屏',
   expect(list.y + list.height).toBeLessThanOrEqual(423.5);
   await expectFits(page);
 });
+
+/** 模拟系统安全区（env(safe-area-inset-*)） */
+async function setInsets(page: Page, insets: { top?: number; right?: number; bottom?: number; left?: number }) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, right: 0, bottom: 0, left: 0, ...insets } });
+  // 触发一次 resize，让页面重新读取安全区
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: size.width, height: size.height - 1 });
+  await page.setViewportSize(size);
+}
+
+test('展开横握、从主屏幕打开：状态栏在右侧竖条里时，顶部不再空出一大块', async ({ page }) => {
+  // 用户截图里的情况：951×669，顶部安全区约 82、右侧约 93，状态图标在右上角（x ≥ 858，y ≤ 105）
+  await open(page, { width: 951, height: 669 });
+  await setInsets(page, { top: 82, right: 93 });
+  await expect(page.locator('html')).toHaveClass(/side-status/);
+  const top = (await page.locator('.top').boundingBox())!;
+  expect(top.y).toBeLessThanOrEqual(12);
+  // 右侧仍然让开状态栏：顶栏按钮和两栏内容都在 x = 858 左边
+  const actions = (await page.locator('.top .actions').boundingBox())!;
+  expect(actions.x + actions.width).toBeLessThanOrEqual(951 - 93 + 0.5);
+  const side = (await page.locator('.side').boundingBox())!;
+  expect(side.x + side.width).toBeLessThanOrEqual(951 - 93 + 0.5);
+  // 省下来的高度给了列表：从 7 行变成 8 行
+  await expectFits(page);
+  expect(Number(await page.locator('.list').getAttribute('data-slots'))).toBeGreaterThanOrEqual(8);
+  // 右边安全区比左边宽，两栏仍然以屏幕正中的折痕为界
+  const list = (await page.locator('.list').boundingBox())!;
+  expect(list.x + list.width).toBeLessThanOrEqual(CREASE_X - 8);
+  expect(side.x).toBeGreaterThanOrEqual(CREASE_X + 8);
+  // 弹出面板在折痕右边、状态栏左边
+  await page.getByRole('button', { name: '设置' }).click();
+  const sheet = (await page.getByRole('dialog', { name: '设置' }).boundingBox())!;
+  expect(sheet.x).toBeGreaterThanOrEqual(CREASE_X + 8);
+  expect(sheet.x + sheet.width).toBeLessThanOrEqual(951 - 93 + 0.5);
+});
+
+test('普通 iPhone 的安全区不受影响：竖屏顶部照常让开，横屏顶部本来就是 0', async ({ page }) => {
+  await open(page, { width: 393, height: 852 });
+  await setInsets(page, { top: 59, bottom: 34 });
+  await expect(page.locator('html')).not.toHaveClass(/side-status/);
+  expect((await page.locator('.top').boundingBox())!.y).toBeGreaterThanOrEqual(59 - 0.5);
+
+  await page.setViewportSize({ width: 852, height: 393 });
+  await setInsets(page, { left: 59, right: 59, bottom: 21 });
+  await expect(page.locator('html')).not.toHaveClass(/side-status/);
+});

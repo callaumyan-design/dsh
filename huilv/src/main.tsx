@@ -2,8 +2,11 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import './styles/app.css';
+import { watchSafeArea } from './lib/safeArea';
 
 declare const __SINGLE_FILE__: boolean;
+
+watchSafeArea();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
