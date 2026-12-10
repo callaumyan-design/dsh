@@ -66,7 +66,7 @@ const likelyOn = (day) => (day >= state.today ? (fcByDay.get(day) ?? []).filter(
 function renderKeys() {
   $('#keys').innerHTML = state.data.providers
     .map((p) => `<span><i class="sw" style="--c:${p.color}"></i>${esc(p.name)}</span>`)
-    .join('') + `<span><i class="sw sw-likely"></i>可能重置（≥${Math.round(SHOW_P * 100)}%）</span>`;
+    .join('') + `<span><i class="sw" style="--c:var(--rose)"></i>今天</span><span><i class="sw sw-likely"></i>可能重置（≥${Math.round(SHOW_P * 100)}%）</span>`;
 }
 
 /** 这个月一共几天有重置，按家数。 */
@@ -99,10 +99,8 @@ function renderCalendar(animate = false) {
   $('#next').disabled = idx >= b.max;
 
   const grid = lib.monthGrid(y, m);
-  // 今天在这个月里时，它那一列的星期标题上也做个标记
-  const nowCol = grid.some((c) => c.inMonth && c.day === state.today) ? (lib.weekday(state.today) + 6) % 7 : -1;
   const head = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
-    .map((w, i) => `<div class="cal-wd${i >= 5 ? ' we' : ''}${i === nowCol ? ' now' : ''}" role="columnheader">${w}</div>`).join('');
+    .map((w, i) => `<div class="cal-wd${i >= 5 ? ' we' : ''}" role="columnheader">${w}</div>`).join('');
   renderTally(grid);
   const cells = grid.map(({ day, inMonth }) => {
     const painted = paintedOn(day).map((id) => providerOf[id]);
