@@ -4,7 +4,6 @@
   {
    "id": "codex",
    "name": "Codex",
-   "short": "Codex",
    "company": "OpenAI",
    "color": "#10a37f",
    "since": "2025-09-01",
@@ -14,7 +13,6 @@
   {
    "id": "claude",
    "name": "Claude",
-   "short": "Claude",
    "company": "Anthropic",
    "color": "#d97757",
    "since": "2026-04-01",
@@ -24,7 +22,6 @@
   {
    "id": "antigravity",
    "name": "Antigravity",
-   "short": "AG",
    "company": "Google",
    "color": "#4285f4",
    "since": "2026-05-01",

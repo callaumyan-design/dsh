@@ -54,7 +54,7 @@ export function validate(data) {
   if (!ids.size) errors.push('没有 providers');
   for (const p of data.providers ?? []) {
     if (!/^[a-z][a-z0-9-]*$/.test(p.id ?? '')) errors.push(`provider id 不合法：${p.id}`);
-    if (!p.name || !p.short || !p.color || !/^\d{4}-\d{2}-\d{2}$/.test(p.since ?? '')) errors.push(`provider ${p.id} 缺 name / short / color / since`);
+    if (!p.name || !p.color || !/^\d{4}-\d{2}-\d{2}$/.test(p.since ?? '')) errors.push(`provider ${p.id} 缺 name / color / since`);
   }
   const seen = new Set();
   for (const e of data.events ?? []) {
@@ -266,6 +266,33 @@ export function everyDays(rate) {
   if (d < 10) return `${Math.round(d)} 天`;
   if (d < 45) return `${Math.round(d / 7)} 周`;
   return `${Math.round(d / 30)} 个月`;
+}
+
+/**
+ * 格子的底色：一家就是纯色；几家同一天就从左上到右下斜着等分，
+ * 分界线是从右上角到左下角的斜线，中间留 1px 白缝。返回 CSS linear-gradient。
+ */
+export function diagonalSplit(colors) {
+  if (colors.length === 1) return `linear-gradient(${colors[0]}, ${colors[0]})`;
+  const stops = colors.map((c, i) => {
+    const from = (i * 100) / colors.length;
+    const to = ((i + 1) * 100) / colors.length;
+    const a = i === 0 ? '0%' : `calc(${+from.toFixed(2)}% + 1px)`;
+    const b = i === colors.length - 1 ? '100%' : `calc(${+to.toFixed(2)}% - 1px)`;
+    return `${c} ${a} ${b}`;
+  });
+  const gaps = [];
+  for (let i = 1; i < colors.length; i++) {
+    const at = +((i * 100) / colors.length).toFixed(2);
+    gaps.push(`rgb(255 255 255 / 0.7) calc(${at}% - 1px) calc(${at}% + 1px)`);
+  }
+  // 按位置把颜色段和白缝交错排好
+  const parts = [];
+  stops.forEach((st, i) => {
+    parts.push(st);
+    if (gaps[i]) parts.push(gaps[i]);
+  });
+  return `linear-gradient(to bottom right, ${parts.join(', ')})`;
 }
 
 export const pct = (p) => (p >= 0.995 ? '>99%' : p < 0.005 ? '<1%' : `${Math.round(p * 100)}%`);

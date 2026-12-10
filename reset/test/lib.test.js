@@ -127,6 +127,15 @@ test('monthGrid：从周一开始，整周', () => {
   assert.equal(g.filter((c) => c.inMonth).length, 31);
 });
 
+test('diagonalSplit：一家纯色，几家斜着等分并留白缝', () => {
+  assert.equal(lib.diagonalSplit(['#111']), 'linear-gradient(#111, #111)');
+  assert.equal(
+    lib.diagonalSplit(['#111', '#222']),
+    'linear-gradient(to bottom right, #111 0% calc(50% - 1px), rgb(255 255 255 / 0.7) calc(50% - 1px) calc(50% + 1px), #222 calc(50% + 1px) 100%)',
+  );
+  assert.match(lib.diagonalSplit(['#1', '#2', '#3']), /#1 0% calc\(33\.33% - 1px\).*#2 calc\(33\.33% \+ 1px\) calc\(66\.67% - 1px\).*#3 calc\(66\.67% \+ 1px\) 100%/);
+});
+
 test('显示用的小函数', () => {
   assert.equal(lib.pct(0.5), '50%');
   assert.equal(lib.pct(0.001), '<1%');

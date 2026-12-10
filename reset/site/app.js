@@ -44,7 +44,6 @@ const fmtDay = (d) => {
   const [, m, dd] = lib.fromDay(d).split('-');
   return `${Number(m)} 月 ${Number(dd)} 日 ${lib.WEEKDAYS[lib.weekday(d)]}`;
 };
-const name = (p) => `<span class="full">${esc(p.name)}</span><span class="short">${esc(p.short)}</span>`;
 
 /** 这天涂哪几家：发给所有人的重置（只发给少数人的不涂），每家一次。 */
 const paintedOn = (day) => [...new Set((eventsByDay.get(day) ?? []).filter((e) => !e.partial).map((e) => e.provider))];
@@ -99,12 +98,12 @@ function renderCalendar(animate = false) {
       ...likely.map((f) => `${providerOf[f.provider].name} 可能重置，${lib.pct(f.p)}`),
     ].join('，');
     const fills = painted.length
-      ? `<span class="fills">${painted.map((p) => `<span class="fill" style="--c:${p.color}">${name(p)}</span>`).join('')}</span>`
+      ? `<span class="fills" style="--split:${lib.diagonalSplit(painted.map((p) => p.color))}"></span>`
       : '';
     const marks = likely.length
       ? `<span class="likely">${likely.map((f) => {
         const p = providerOf[f.provider];
-        return `<span class="mark" style="--c:${p.color}"><span>${esc(p.name)}</span><b>${lib.pct(f.p)}</b></span>`;
+        return `<span class="mark" style="--c:${p.color}">${lib.pct(f.p)}</span>`;
       }).join('')}</span>`
       : '';
     return `<button type="button" role="gridcell" class="${cls}" data-day="${day}" aria-label="${esc(label)}" ${day === state.selected ? 'aria-selected="true"' : ''}>

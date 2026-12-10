@@ -2,21 +2,43 @@
   VOICE  安静的夜，一面挂在墙上的大月历，日子本身是主角
   IDEA   挂历：巨大的月份数字，一格一天，发过重置的日子像被马克笔整格涂满
   PICTURE 日历本体就是画面：深色纸面上的彩色色块，虚线框是“可能会来”
-  COLOUR 李子黑底 + 白字，玫瑰色只用在“今天”和选中；三家的品牌色负责色块
+  COLOUR 跟随系统：夜里是李子黑底，白天是带一点紫的白纸；玫瑰色只用在“今天”和选中；三家的品牌色负责色块
   TYPE   系统字体：月份数字极细极大，日期数字细，名字粗
-  LAYOUT 标题小，月份大，日历占满宽度；手机上格子收窄，名字换简称
+  LAYOUT 标题小，月份大，日历占满宽度；格子里不写字，颜色看图例
 */
 :root {
-  --bg: #140e19;
-  --sheet: #1c1523;
-  --cell: #241c2c;
-  --cell-hi: #2c2335;
-  --ink: #f4eef7;
-  --muted: #a397ad;
-  --faint: #6c6075;
-  --line: #34293d;
-  --rose: #ff8fa3;
+  --bg: #f4f0f6;
+  --sheet: #ffffff;
+  --cell: #f5f1f7;
+  --cell-hi: #ece5f0;
+  --ink: #1d1622;
+  --muted: #685d72;
+  --faint: #a69bad;
+  --line: #e7e0ea;
+  --rose: #d9466a;
+  --rose-ink: #ffffff;
+  --glow-a: rgb(217 70 106 / 0.08);
+  --glow-b: rgb(143 122 168 / 0.12);
+  --shadow: 0 24px 60px -30px rgb(60 30 70 / 0.25);
   --font: system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #140e19; --sheet: #1c1523; --cell: #241c2c; --cell-hi: #2c2335;
+    --ink: #f4eef7; --muted: #a397ad; --faint: #6c6075; --line: #34293d;
+    --rose: #ff8fa3; --rose-ink: #2a0f17;
+    --glow-a: rgb(255 143 163 / 0.10); --glow-b: rgb(143 122 168 / 0.12);
+    --shadow: 0 30px 80px -30px rgb(0 0 0 / 0.6);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #140e19; --sheet: #1c1523; --cell: #241c2c; --cell-hi: #2c2335;
+  --ink: #f4eef7; --muted: #a397ad; --faint: #6c6075; --line: #34293d;
+  --rose: #ff8fa3; --rose-ink: #2a0f17;
+  --glow-a: rgb(255 143 163 / 0.10); --glow-b: rgb(143 122 168 / 0.12);
+  --shadow: 0 30px 80px -30px rgb(0 0 0 / 0.6);
   color-scheme: dark;
 }
 
@@ -28,8 +50,8 @@ body {
   color: var(--ink);
   font: 16px/1.55 var(--font);
   background:
-    radial-gradient(60rem 30rem at 85% -10%, rgb(255 143 163 / 0.10), transparent 70%),
-    radial-gradient(50rem 30rem at -10% 110%, rgb(143 122 168 / 0.12), transparent 70%),
+    radial-gradient(60rem 30rem at 85% -10%, var(--glow-a), transparent 70%),
+    radial-gradient(50rem 30rem at -10% 110%, var(--glow-b), transparent 70%),
     var(--bg);
   overflow-x: clip;
 }
@@ -58,7 +80,7 @@ h1 { order: -1; margin: 0; font-size: 1.05rem; font-weight: 600; letter-spacing:
   border: 1px solid var(--line);
   border-radius: 24px;
   padding: clamp(1rem, 3vw, 2rem);
-  box-shadow: 0 30px 80px -30px rgb(0 0 0 / 0.6);
+  box-shadow: var(--shadow);
 }
 .sheet-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; }
 .month { margin: 0; white-space: nowrap; display: flex; align-items: baseline; gap: 0.6rem; line-height: 0.9; }
@@ -125,50 +147,40 @@ h1 { order: -1; margin: 0; font-size: 1.05rem; font-weight: 600; letter-spacing:
   padding: 0.15rem 0.45rem;
   border-radius: 999px;
   background: var(--rose);
-  color: #2a0f17;
+  color: var(--rose-ink);
   font-size: 0.68rem;
   font-weight: 700;
   vertical-align: 0.2em;
 }
 
-/* 发生过重置：整格涂满，两家同一天上下各一半 */
-.fills { position: absolute; inset: 0; display: flex; flex-direction: column; }
-.fill {
-  flex: 1;
-  display: flex;
-  align-items: flex-end;
-  padding: 0.45rem 0.6rem;
-  color: #fff;
-  font-weight: 700;
-  font-size: clamp(0.72rem, 1.4vw, 1rem);
-  line-height: 1.1;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+/* 发生过重置：整格涂满；几家同一天就斜着分开（--split 由页面算好） */
+.fills {
+  position: absolute;
+  inset: 0;
   background:
     radial-gradient(120% 90% at 0% 0%, rgb(255 255 255 / 0.22), transparent 55%),
-    linear-gradient(160deg, var(--c), color-mix(in srgb, var(--c), #000 22%));
+    linear-gradient(160deg, transparent 30%, rgb(0 0 0 / 0.2)),
+    var(--split);
 }
-.fill + .fill { border-top: 1px solid rgb(0 0 0 / 0.25); }
-.cal-day.painted .num { font-weight: 600; text-shadow: 0 1px 2px rgb(0 0 0 / 0.3); }
+.cal-day.painted .num { color: #fff; font-weight: 600; text-shadow: 0 1px 2px rgb(0 0 0 / 0.3); }
+.cal-day.out.painted .num { color: var(--muted); text-shadow: none; }
 .cal-day.painted:hover { transform: translateY(-1px); }
 
 /* 可能会重置：虚线框 + 大号百分比 */
 .likely { margin-top: auto; width: 100%; display: flex; flex-direction: column; gap: 4px; }
 .mark {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 0.3rem;
-  padding: 0.15rem 0.45rem;
+  padding: 0.1rem 0.3rem;
   border: 1.5px dashed var(--c);
   border-radius: 8px;
   background: color-mix(in srgb, var(--c) 12%, transparent);
-  font-size: clamp(0.62rem, 1.1vw, 0.8rem);
-  color: var(--muted);
+  color: var(--ink);
+  font-size: clamp(0.72rem, 1.5vw, 1.05rem);
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.mark b { color: var(--ink); font-size: clamp(0.75rem, 1.5vw, 1.05rem); font-weight: 600; font-variant-numeric: tabular-nums; }
 
-.short { display: none; }
 
 /* 详情 */
 .detail { margin-top: 1.1rem; padding: 1rem 1.2rem; border-radius: 16px; background: var(--cell); }
@@ -190,15 +202,10 @@ footer a { color: var(--muted); }
   .cal { gap: 3px; }
   .cal-wd { padding: 0 0 0.2rem; text-align: center; }
   .cal-day { padding: 0.3rem; border-radius: 9px; }
-  .fill { padding: 0.25rem; justify-content: center; }
   .cal-day.today .num::after { content: none; }
   .cal-day.today { box-shadow: inset 0 0 0 2px var(--rose); }
   .cal-day.today.selected { box-shadow: inset 0 0 0 2px var(--rose), 0 0 0 2px var(--sheet), 0 0 0 4px var(--rose); }
-  .full { display: none; }
-  .short { display: inline; }
-  .mark { flex-direction: column; align-items: center; padding: 0.05rem 0.1rem; border-radius: 5px; }
-  .mark span { display: none; }
-  .mark b { font-size: 0.72rem; }
+  .mark { padding: 0.05rem 0.1rem; border-radius: 5px; font-size: 0.72rem; }
   .nav { gap: 0.3rem; }
   .nav button { min-width: 2.5rem; height: 2.5rem; }
   .nav .today-btn { padding: 0 0.7rem; }
