@@ -1,0 +1,214 @@
+/*
+  VOICE  安静的夜，一面挂在墙上的大月历，日子本身是主角
+  IDEA   挂历：巨大的月份数字，一格一天，发过重置的日子像被马克笔整格涂满
+  PICTURE 日历本体就是画面：深色纸面上的彩色色块，虚线框是“可能会来”
+  COLOUR 跟随系统：夜里是李子黑底，白天是带一点紫的白纸；玫瑰色只用在“今天”和选中；三家的品牌色负责色块
+  TYPE   系统字体：月份数字极细极大，日期数字细，名字粗
+  LAYOUT 标题小，月份大，日历占满宽度；格子里不写字，颜色看图例
+*/
+:root {
+  --bg: #f4f0f6;
+  --sheet: #ffffff;
+  --cell: #f5f1f7;
+  --cell-hi: #ece5f0;
+  --ink: #1d1622;
+  --muted: #685d72;
+  --faint: #a69bad;
+  --line: #e7e0ea;
+  --rose: #d9466a;
+  --rose-ink: #ffffff;
+  --glow-a: rgb(217 70 106 / 0.08);
+  --glow-b: rgb(143 122 168 / 0.12);
+  --shadow: 0 24px 60px -30px rgb(60 30 70 / 0.25);
+  --font: system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #140e19; --sheet: #1c1523; --cell: #241c2c; --cell-hi: #2c2335;
+    --ink: #f4eef7; --muted: #a397ad; --faint: #6c6075; --line: #34293d;
+    --rose: #ff8fa3; --rose-ink: #2a0f17;
+    --glow-a: rgb(255 143 163 / 0.10); --glow-b: rgb(143 122 168 / 0.12);
+    --shadow: 0 30px 80px -30px rgb(0 0 0 / 0.6);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #140e19; --sheet: #1c1523; --cell: #241c2c; --cell-hi: #2c2335;
+  --ink: #f4eef7; --muted: #a397ad; --faint: #6c6075; --line: #34293d;
+  --rose: #ff8fa3; --rose-ink: #2a0f17;
+  --glow-a: rgb(255 143 163 / 0.10); --glow-b: rgb(143 122 168 / 0.12);
+  --shadow: 0 30px 80px -30px rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; min-width: 0; }
+html { -webkit-text-size-adjust: 100%; background: var(--bg); }
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--ink);
+  font: 16px/1.55 var(--font);
+  background:
+    radial-gradient(60rem 30rem at 85% -10%, var(--glow-a), transparent 70%),
+    radial-gradient(50rem 30rem at -10% 110%, var(--glow-b), transparent 70%),
+    var(--bg);
+  overflow-x: clip;
+}
+a { color: var(--ink); text-underline-offset: 3px; text-decoration-color: var(--faint); }
+a:hover { text-decoration-color: var(--rose); }
+:focus-visible { outline: 2px solid var(--rose); outline-offset: 2px; }
+button { font: inherit; cursor: pointer; color: inherit; }
+button:disabled { cursor: default; opacity: 0.3; }
+
+main {
+  max-width: 74rem;
+  margin: 0 auto;
+  padding-block: clamp(1.25rem, 4vw, 3rem) 3rem;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+.top { display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+.back { font-size: 0.875rem; color: var(--muted); text-decoration: none; }
+.back:hover { color: var(--rose); }
+h1 { order: -1; margin: 0; font-size: 1.05rem; font-weight: 600; letter-spacing: 0.02em; color: var(--muted); }
+
+/* 纸面 */
+.sheet {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.025), transparent 40%), var(--sheet);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: clamp(1rem, 3vw, 2rem);
+  box-shadow: var(--shadow);
+}
+.sheet-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; }
+.month { margin: 0; white-space: nowrap; display: flex; align-items: baseline; gap: 0.6rem; line-height: 0.9; }
+.month .m {
+  font-size: clamp(3.5rem, 11vw, 7.5rem);
+  font-weight: 200;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.month .y { font-size: clamp(1rem, 2vw, 1.4rem); font-weight: 300; color: var(--muted); }
+.nav { display: flex; flex: none; gap: 0.4rem; padding-bottom: 0.4rem; }
+.nav button {
+  min-width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--cell);
+  font-size: 1.25rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+.nav .today-btn { font-size: 0.9rem; padding: 0 1.1rem; }
+.nav button:hover:not(:disabled) { border-color: var(--rose); color: var(--rose); }
+
+.sub { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin: 0.9rem 0 1.1rem; }
+.tally { margin: 0; color: var(--muted); font-size: 0.92rem; }
+.tally b { color: var(--ink); font-weight: 600; }
+.keys { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; font-size: 0.85rem; }
+.keys span { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.2rem 0.7rem 0.2rem 0.45rem; border-radius: 999px; background: var(--cell); color: var(--muted); }
+.sw { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 4px; background: var(--c); flex: none; }
+.sw-likely { background: transparent; border: 1.5px dashed var(--muted); }
+
+/* 日历 */
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.cal.turn { animation: turn 0.28s ease-out; }
+@keyframes turn { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .cal.turn { animation: none; } }
+.cal-wd { text-align: left; padding: 0 0.6rem 0.2rem; font-size: 0.78rem; color: var(--faint); }
+.cal-wd.we { color: var(--muted); }
+
+.cal-day {
+  position: relative;
+  height: clamp(4.4rem, 10.5vw, 7.4rem);
+  padding: 0.5rem 0.6rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  background: var(--cell);
+  border: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  transition: background 0.15s, transform 0.15s;
+}
+.cal-day:hover { background: var(--cell-hi); }
+.cal-day.out { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+.cal-day.out .num { color: var(--faint); }
+.cal-day.out .fills { opacity: 0.35; }
+.num { position: relative; z-index: 1; font-size: clamp(0.95rem, 1.8vw, 1.35rem); font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; }
+.cal-day.selected { box-shadow: 0 0 0 2px var(--sheet), 0 0 0 4px var(--rose); }
+.cal-day.today .num::after {
+  content: "今天";
+  margin-left: 0.4rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  background: var(--rose);
+  color: var(--rose-ink);
+  font-size: 0.68rem;
+  font-weight: 700;
+  vertical-align: 0.2em;
+}
+
+/* 发生过重置：整格涂满；几家同一天就斜着分开（--split 由页面算好） */
+.fills {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 90% at 0% 0%, rgb(255 255 255 / 0.22), transparent 55%),
+    linear-gradient(160deg, transparent 30%, rgb(0 0 0 / 0.2)),
+    var(--split);
+}
+.cal-day.painted .num { color: #fff; font-weight: 600; text-shadow: 0 1px 2px rgb(0 0 0 / 0.3); }
+.cal-day.out.painted .num { color: var(--muted); text-shadow: none; }
+.cal-day.painted:hover { transform: translateY(-1px); }
+
+/* 可能会重置：虚线框 + 大号百分比 */
+.likely { margin-top: auto; width: 100%; display: flex; flex-direction: column; gap: 4px; }
+.mark {
+  padding: 0.1rem 0.3rem;
+  border: 1.5px dashed var(--c);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--c) 12%, transparent);
+  color: var(--ink);
+  font-size: clamp(0.72rem, 1.5vw, 1.05rem);
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+
+/* 详情 */
+.detail { margin-top: 1.1rem; padding: 1rem 1.2rem; border-radius: 16px; background: var(--cell); }
+.detail h3 { margin: 0 0 0.5rem; font-size: 1rem; font-weight: 600; }
+.detail ul { list-style: none; margin: 0; padding: 0; }
+.detail li { display: grid; grid-template-columns: auto 1fr; gap: 0.6rem; padding: 0.45rem 0; border-top: 1px solid var(--line); font-size: 0.93rem; }
+.detail li:first-child { border-top: 0; }
+.detail li .sw { margin-top: 0.35rem; }
+.detail .meta { color: var(--muted); }
+.detail p { margin: 0.2rem 0 0; color: var(--muted); font-size: 0.9rem; }
+.detail .chance b { color: var(--ink); font-weight: 600; }
+
+footer { margin-top: 1.5rem; color: var(--faint); font-size: 0.8rem; line-height: 1.7; }
+footer a { color: var(--muted); }
+.error { grid-column: 1 / -1; color: var(--rose); }
+
+@media (max-width: 600px) {
+  .sheet { border-radius: 18px; }
+  .cal { gap: 3px; }
+  .cal-wd { padding: 0 0 0.2rem; text-align: center; }
+  .cal-day { padding: 0.3rem; border-radius: 9px; }
+  .cal-day.today .num::after { content: none; }
+  .cal-day.today { box-shadow: inset 0 0 0 2px var(--rose); }
+  .cal-day.today.selected { box-shadow: inset 0 0 0 2px var(--rose), 0 0 0 2px var(--sheet), 0 0 0 4px var(--rose); }
+  .mark { padding: 0.05rem 0.1rem; border-radius: 5px; font-size: 0.72rem; }
+  .nav { gap: 0.3rem; }
+  .nav button { min-width: 2.5rem; height: 2.5rem; }
+  .nav .today-btn { padding: 0 0.7rem; }
+  .month { flex-direction: column; align-items: flex-start; gap: 0.2rem; }
+  .cal-wd { font-size: 0.7rem; }
+}
