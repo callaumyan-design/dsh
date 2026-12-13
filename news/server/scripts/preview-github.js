@@ -7,7 +7,7 @@
 import { SOURCES } from '../src/lib/sources/config.js';
 import { fetchTrending, parseTrending } from '../src/lib/sources/github.js';
 import { fetchText } from '../src/lib/sources/index.js';
-import { REPEAT_DAYS, MIN_STARS_TODAY, COLLECTION, describeRepos, fetchReadmes, finalizeRepos, looksLikeCollection, shortlistRepos } from '../src/lib/github-list.js';
+import { REPEAT_DAYS, MIN_STARS_TODAY, describeRepos, fetchReadmes, finalizeRepos, looksLikeCollection, looksUnfit, shortlistRepos } from '../src/lib/github-list.js';
 import { createProvider } from '../src/lib/ai/index.js';
 import { editionDate } from '../src/lib/pipeline.js';
 import { githubEnv } from './github-env.js';
@@ -30,7 +30,7 @@ console.log(`今天 ${today}；最近 ${dates.length} 期（${dates.at(-1) ?? '-
 // 旧标准：总榜前 10，GitHub 自己的顺序
 const main = parseTrending(await fetchText(source.url), source);
 const why = (it) =>
-  [recent.has(it.title.toLowerCase()) && '最近上过榜', (it.repo.starsToday ?? 0) < MIN_STARS_TODAY && `今天不到 ${MIN_STARS_TODAY} 星`, looksLikeCollection(it.title) && '资料合集']
+  [recent.has(it.title.toLowerCase()) && '最近上过榜', (it.repo.starsToday ?? 0) < MIN_STARS_TODAY && `今天不到 ${MIN_STARS_TODAY} 星`, looksLikeCollection(it.title) && '资料合集', looksUnfit(it.title) && '不宜推荐']
     .filter(Boolean)
     .join('、');
 console.log(`\n【旧标准】总榜前 10（总榜共 ${main.length} 个，按 GitHub 的顺序）：`);
@@ -54,11 +54,13 @@ if (ai) {
   console.log('没有配置 AI：不分类，按规则取前 10');
 }
 const kindOf = (it) => texts.get(it.id)?.kind ?? null;
-const picked = finalizeRepos(shortlist, kindOf);
+const skipped = [];
+const picked = finalizeRepos(shortlist, kindOf, { onSkip: (it, reason) => skipped.push([it, reason]) });
 console.log(`\n最后上榜 ${picked.length} 个（按今天新增的 star 排序）：`);
 picked.forEach((it, i) => console.log(line(i, it, `  [${kindOf(it) ?? '-'}] ${texts.get(it.id)?.tagline ?? it.summary ?? ''}`)));
-const left = shortlist.filter((it) => !picked.includes(it));
-if (left.length) {
-  console.log('\n筛完以后没选上的：');
-  for (const it of left) console.log(`  ${it.title}（+${fmt(it.repo.starsToday)}）：${kindOf(it) === COLLECTION ? 'AI 判断是资料合集' : kindOf(it) ? `“${kindOf(it)}”已经有 4 个` : '超过 10 个'}${texts.get(it.id)?.tagline ? `；${texts.get(it.id).tagline}` : ''}`);
+if (skipped.length) {
+  console.log('\n交给 AI 但没选上的：');
+  for (const [it, reason] of skipped) console.log(`  ${it.title}（+${fmt(it.repo.starsToday)}）：${reason}${texts.get(it.id)?.tagline ? `；${texts.get(it.id).tagline}` : ''}`);
 }
+const unfit = pool.filter((it) => looksUnfit(it.title) && (it.repo.starsToday ?? 0) >= MIN_STARS_TODAY);
+if (unfit.length) console.log(`\n名字一看就不宜推荐、直接去掉的：${unfit.map((it) => it.title).join('、')}`);
