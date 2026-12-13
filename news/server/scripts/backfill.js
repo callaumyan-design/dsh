@@ -13,6 +13,7 @@ import { buildEdition, editionDate } from '../src/lib/pipeline.js';
 import { azureStore } from '../src/lib/store.js';
 import { collectHistory, editionWindow, githubForWindow, sliceForEdition } from '../src/lib/sources/history.js';
 import { CHANNELS, sourcesFor } from '../src/lib/sources/config.js';
+import { reposShownRecently } from '../src/lib/runtime.js';
 
 const args = process.argv.slice(2);
 const days = Number(args.find((a) => /^\d+$/.test(a)) ?? 15);
@@ -64,7 +65,9 @@ for (const date of todo) {
   console.log(`\n▶ ${date}：新闻 ${items.filter((i) => i.section === 'news').length} 条，新品 ${items.filter((i) => i.section === 'products').length} 个，GitHub ${github.length} 个；来源 ${[...counts].map(([k, v]) => `${k} ${v}`).join('、')}`);
   if (dryRun) continue;
   try {
-    const edition = await buildEdition({ ai, channel, now: win.end, collectImpl: async () => ({ items: [...items, ...github], status }) });
+    // GitHub 热榜：这一期之前 30 天上过榜的不再选（按日期从早到晚补，前面刚补的也算）
+    const recent = await reposShownRecently(store, channel, date);
+    const edition = await buildEdition({ ai, channel, now: win.end, recentRepos: recent, collectImpl: async () => ({ items: [...items, ...github], status }) });
     edition.generatedAt = new Date().toISOString();
     edition.backfilled = { coversFrom: win.start.toISOString(), coversTo: win.end.toISOString() };
     await store.putEdition(edition);

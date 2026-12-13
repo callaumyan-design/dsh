@@ -1,24 +1,29 @@
 // 抓取全部来源。单个来源失败只记录，不影响其他来源。
 import { SOURCES } from './config.js';
 import { parseFeed, canonicalUrl } from './feed.js';
-import { parseTrending } from './github.js';
+import { fetchTrending } from './github.js';
 
 const UA = 'Mozilla/5.0 (compatible; tech-news-reader/1.0)';
 
-async function fetchSource(source, fetchImpl) {
-  const res = await fetchImpl(source.url, {
-    headers: { 'User-Agent': UA, Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, text/html;q=0.8' },
+/** 读一个网页或订阅源的文字。 */
+export async function fetchText(url, { fetchImpl = fetch, headers = {}, timeoutMs = 30000 } = {}) {
+  const res = await fetchImpl(url, {
+    headers: { 'User-Agent': UA, Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, text/html;q=0.8', ...headers },
     // 有的来源很慢（极客公园实测 16 秒），给 30 秒
-    signal: AbortSignal.timeout(30000),
+    signal: AbortSignal.timeout(timeoutMs),
     redirect: 'follow',
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const body = await res.text();
-  return source.kind === 'github-trending' ? parseTrending(body, source) : parseFeed(body, source);
+  return res.text();
+}
+
+async function fetchSource(source, fetchImpl) {
+  if (source.kind === 'github-trending') return fetchTrending(source, (url) => fetchText(url, { fetchImpl }));
+  return parseFeed(await fetchText(source.url, { fetchImpl }), source);
 }
 
 /**
- * @returns {Promise<{items: object[], status: {id: string, name: string, ok: boolean, count: number, error?: string}[]}>}
+ * @returns {Promise<{items: object[], status: {id: string, name: string, ok: boolean, count: number, error?: string, note?: string}[]}>}
  */
 export async function collect({ sources = SOURCES, fetchImpl = fetch, now = new Date(), maxAgeHours = 36 } = {}) {
   const results = await Promise.allSettled(sources.map((s) => fetchSource(s, fetchImpl)));
@@ -27,7 +32,7 @@ export async function collect({ sources = SOURCES, fetchImpl = fetch, now = new 
   results.forEach((r, i) => {
     const s = sources[i];
     if (r.status === 'fulfilled') {
-      status.push({ id: s.id, name: s.name, ok: true, count: r.value.length });
+      status.push({ id: s.id, name: s.name, ok: true, count: r.value.length, ...(r.value.note ? { note: r.value.note } : {}) });
       all.push(...r.value);
     } else {
       status.push({ id: s.id, name: s.name, ok: false, count: 0, error: String(r.reason?.message ?? r.reason).slice(0, 200) });

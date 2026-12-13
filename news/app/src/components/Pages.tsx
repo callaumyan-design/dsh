@@ -216,7 +216,7 @@ const TOPIC_HINT: Record<string, string> = {
   其他: '归不进以上门类的新闻',
   每日信息差: '大多数人想不到、容易错过的信息',
   今日新品: 'Product Hunt 当天的新产品',
-  'GitHub 热榜': '当天新增 star 最多的仓库',
+  'GitHub 热榜': '当天新增 star 最多、一个月内没上过榜的仓库',
 };
 
 const WORLD_HINT: Record<string, string> = {

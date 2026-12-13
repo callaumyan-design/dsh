@@ -6,6 +6,7 @@ import { CATEGORIES_BY_CHANNEL, sourcesFor } from './sources/config.js';
 import { classify } from './classify.js';
 import { UNTRUSTED, safe } from './prompt-utils.js';
 import { findInsights } from './insights.js';
+import { pickRepos } from './github-list.js';
 
 export const MAX_CANDIDATES = 250;
 // 世界版块来源多、更新频繁，多给一些候选
@@ -141,7 +142,7 @@ const BRIEF_SCHEMA = {
   },
 };
 
-const BRIEF_SYSTEM = `你是中文科技新闻 App 的编辑，负责“今日新品”（Product Hunt）和“GitHub 热榜”两个栏目。每个条目给你名称和英文简介，请写：
+const BRIEF_SYSTEM = `你是中文科技新闻 App 的编辑，负责“今日新品”栏目（Product Hunt）。每个新产品给你名称和英文简介，请写：
 - tagline：一句话说清它是什么，不超过 25 个字。
 - summary：1 到 2 句中文介绍，说明它解决什么问题、适合谁。只写资料里能支撑的内容。
 - key 原样照抄。
@@ -213,21 +214,20 @@ async function summarize(ai, stories, channel) {
   return results;
 }
 
-/** 新品和 GitHub 热榜：一次调用写完。 */
+/** 今日新品：一次调用写完。（GitHub 热榜见 github-list.js） */
 async function briefs(ai, items) {
   if (!items.length) return new Map();
-  const prompt = items
-    .map((it) => `<item key="${it.id}" kind="${it.section === 'github' ? 'GitHub 仓库' : '新产品'}">${safe(it.title)}\n${safe(it.summary) || '（无简介）'}</item>`)
-    .join('\n');
+  const prompt = items.map((it) => `<item key="${it.id}">${safe(it.title)}\n${safe(it.summary) || '（无简介）'}</item>`).join('\n');
   const out = await ai.generateJson({ system: BRIEF_SYSTEM, prompt, schema: BRIEF_SCHEMA });
   return new Map((out.items ?? []).map((r) => [String(r.key), r]));
 }
 
 /**
  * 生成一期。
- * @param {{ai: import('./ai/index.js').Provider | null, channel?: 'tech'|'world', now?: Date, collectImpl?: typeof collect, log?: Console}} opts
+ * @param {{ai: import('./ai/index.js').Provider | null, channel?: 'tech'|'world', now?: Date, collectImpl?: typeof collect, log?: Console, recentRepos?: Set<string>, fetchImpl?: typeof fetch}} opts
+ *   recentRepos：最近上过 GitHub 热榜的仓库名（小写），这次不再选；fetchImpl：读 README 用
  */
-export async function buildEdition({ ai: baseAi, channel = 'tech', now = new Date(), collectImpl = collect, log = console } = {}) {
+export async function buildEdition({ ai: baseAi, channel = 'tech', now = new Date(), collectImpl = collect, log = console, recentRepos = new Set(), fetchImpl = fetch } = {}) {
   // 配了备用 AI 时，记下哪些步骤是主 AI 出错、由备用 AI 完成的，以及主 AI 出了什么错
   let step = null;
   const fellBack = [];
@@ -241,7 +241,7 @@ export async function buildEdition({ ai: baseAi, channel = 'tech', now = new Dat
     .sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''))
     .slice(0, MAX_CANDIDATES_BY_CHANNEL[channel]);
   const products = items.filter((i) => i.section === 'products').slice(0, BRIEF_LIMIT);
-  const github = items.filter((i) => i.section === 'github').slice(0, BRIEF_LIMIT);
+  const repoCandidates = items.filter((i) => i.section === 'github');
   const aiErrors = [];
 
   let headline = null;
@@ -278,21 +278,26 @@ export async function buildEdition({ ai: baseAi, channel = 'tech', now = new Dat
   stories ??= news.slice(0, 40).map((it) => rawStory(it, channel));
 
   let productList = products.map(rawBrief);
-  let githubList = github.map(rawBrief);
-  if (ai && (products.length || github.length)) {
+  if (ai && products.length) {
     step = 'briefs';
     try {
-      const texts = await briefs(ai, [...products, ...github]);
-      const apply = (b) => {
+      const texts = await briefs(ai, products);
+      productList = productList.map((b) => {
         const t = texts.get(b.id);
         return t ? { ...b, tagline: t.tagline, summary: t.summary } : b;
-      };
-      productList = productList.map(apply);
-      githubList = githubList.map(apply);
+      });
     } catch (err) {
-      log.error?.(`AI 处理新品与 GitHub 失败：${err.message}`);
+      log.error?.(`AI 处理新品失败：${err.message}`);
       aiErrors.push({ step: 'briefs', message: err.message });
     }
+  }
+
+  // GitHub 热榜：按规则筛、AI 分类写简介、定名单（见 github-list.js）。AI 出错时名单按规则排好的顺序取
+  step = 'github';
+  const { items: github, briefs: githubList, error: githubError } = await pickRepos(repoCandidates, { ai, recent: recentRepos, fetchImpl });
+  if (githubError) {
+    log.error?.(`AI 处理 GitHub 热榜失败：${githubError.message}`);
+    aiErrors.push({ step: 'github', message: githubError.message });
   }
 
   // 每日信息差：看全部资料，而不只是入选的大事
