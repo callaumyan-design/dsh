@@ -105,7 +105,7 @@ export function EditionView({ date, channel = 'tech' }: { date: string | null; c
       )}
 
       {showProducts && (active === null || active === '今日新品') && <BriefList title="今日新品" note="来自 Product Hunt" items={edition.products} />}
-      {showGithub && (active === null || active === 'GitHub 热榜') && <BriefList title="GitHub 热榜" note="今日新增 star 最多的仓库" items={edition.github} github />}
+      {showGithub && (active === null || active === 'GitHub 热榜') && <BriefList title="GitHub 热榜" note="今天新增 star 最多、一个月内没上过榜的仓库" items={edition.github} github />}
 
       {hidden > 0 && (
         <p className="hidden-note">
@@ -283,6 +283,7 @@ function BriefList({ title, note, items, github = false }: { title: string; note
               {b.summary && <p className="brief-summary">{b.summary}</p>}
               {b.repo && (
                 <p className="brief-meta">
+                  {b.kind && <span>{b.kind}</span>}
                   {b.repo.language && <span>{b.repo.language}</span>}
                   {b.repo.starsToday != null && <span className="stars">+{b.repo.starsToday.toLocaleString('en-US')} 今日</span>}
                   {b.repo.stars != null && <span>★ {b.repo.stars.toLocaleString('en-US')}</span>}

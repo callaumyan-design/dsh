@@ -3,6 +3,7 @@ import { azureStore } from './store.js';
 import { createProvider } from './ai/index.js';
 import { buildEdition, editionDate } from './pipeline.js';
 import { broadcast } from './push.js';
+import { recentRepos } from './github-list.js';
 
 let storePromise;
 export function getStore(env = process.env) {
@@ -21,7 +22,7 @@ export async function runDaily({ channel = 'tech', store, env = process.env, log
   store ??= await getStore(env);
   if (onlyIfMissing && (await store.getEdition(editionDate(now), channel))) return { channel, date: editionDate(now), skipped: true };
   const ai = createProvider(env);
-  const edition = await buildEdition({ ai, channel, now, log });
+  const edition = await buildEdition({ ai, channel, now, log, recentRepos: await reposShownRecently(store, channel, editionDate(now), log) });
   await store.putEdition(edition);
   const push = await broadcast(store, edition, { env, log });
   const failedSources = edition.sourceStatus.filter((s) => !s.ok).map((s) => `${s.name}（${s.error}）`);
@@ -37,4 +38,15 @@ export async function runDaily({ channel = 'tech', store, env = process.env, log
     failedSources,
     push,
   };
+}
+
+/** 科技版块最近 30 天上过 GitHub 热榜的仓库（这次不再选）。读不出来就当没有，不影响生成。 */
+export async function reposShownRecently(store, channel, date, log = console) {
+  if (channel !== 'tech') return new Set();
+  try {
+    return await recentRepos(store, date);
+  } catch (err) {
+    log.warn?.(`读取最近上过榜的 GitHub 仓库失败：${err.message}`);
+    return new Set();
+  }
 }

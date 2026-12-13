@@ -25,6 +25,8 @@ export interface Brief {
   summary: string | null;
   image: string | null;
   repo?: { language: string | null; stars: number | null; starsToday: number | null };
+  /** GitHub 仓库的类别（AI 分的，如“开发工具”），旧的期没有 */
+  kind?: string;
 }
 
 /** 每日信息差：大多数人想不到、容易错过的信息 */
@@ -48,7 +50,7 @@ export interface Edition {
   github: Brief[];
   /** 旧的期没有这一栏 */
   insights?: Insight[];
-  sourceStatus: { id: string; name: string; ok: boolean; count: number; error?: string }[];
+  sourceStatus: { id: string; name: string; ok: boolean; count: number; error?: string; note?: string }[];
   aiErrors: { step: string; message: string }[];
   /** 事后补录的期：根据档案和各媒体的历史页面整理 */
   backfilled?: { coversFrom: string; coversTo: string };

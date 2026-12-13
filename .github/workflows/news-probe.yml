@@ -1,6 +1,6 @@
 name: 晨读（检查新闻来源）
 
-# 逐个抓取新闻来源，在日志里报告每个来源的情况。手动运行，或者改了来源配置时自动运行。
+# 逐个抓取新闻来源，在日志里报告每个来源的情况；再按现在的数据预览 GitHub 热榜。手动运行，或者改了来源配置时自动运行。
 on:
   workflow_dispatch:
   push:
@@ -8,6 +8,8 @@ on:
       - 'news/server/src/lib/sources/**'
       - 'news/server/scripts/probe-sources.js'
       - 'news/server/scripts/probe-history.js'
+      - 'news/server/scripts/preview-github.js'
+      - 'news/server/src/lib/github-list.js'
       - '.github/workflows/news-probe.yml'
 
 permissions:
@@ -28,5 +30,10 @@ jobs:
           cache-dependency-path: news/server/package-lock.json
       - run: npm ci
       - run: node scripts/probe-sources.js
+      - name: GitHub 热榜：按现在的数据对比新旧标准
+        env:
+          GEMINI_API_KEY: ${{ secrets.NEWS_GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.NEWS_GEMINI_MODEL }}
+        run: node scripts/preview-github.js
       - name: 历史新闻能补到哪天
         run: node scripts/probe-history.js 16

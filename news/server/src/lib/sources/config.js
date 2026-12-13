@@ -5,7 +5,7 @@
 // section 决定条目进哪一栏：
 //   news      科技 / 数码新闻，由 AI 挑出当天的大事、合并重复报道、写中文摘要
 //   products  Product Hunt 每日新品
-//   github    GitHub Trending 每日榜
+//   github    GitHub Trending 每日榜（总榜和几个语言分榜，怎么挑见 lib/github-list.js）
 //
 // category 是这家媒体最常写的门类：没有 AI、关键词也判断不出来时，归到这一类（见 lib/classify.js）。
 //
@@ -33,7 +33,16 @@ export const SOURCES = [
   { id: 'mittr', name: 'MIT Technology Review', url: 'https://www.technologyreview.com/feed/', lang: 'en', section: 'news', category: '科学与前沿', pagedUrl: 'https://www.technologyreview.com/feed/?paged={n}' },
   // 新品与开源
   { id: 'producthunt', name: 'Product Hunt', url: 'https://www.producthunt.com/feed', lang: 'en', section: 'products' },
-  { id: 'github', name: 'GitHub Trending', url: 'https://github.com/trending?since=daily', lang: 'en', section: 'github', kind: 'github-trending' },
+  // GitHub：总榜之外再读这几个语言的分榜（2026-11 到 12 月上榜的仓库大多是这几种语言），候选从十几个变成一两百个
+  {
+    id: 'github',
+    name: 'GitHub Trending',
+    url: 'https://github.com/trending?since=daily',
+    languages: ['python', 'typescript', 'javascript', 'go', 'rust', 'c++', 'java', 'swift'],
+    lang: 'en',
+    section: 'github',
+    kind: 'github-trending',
+  },
 
   // ===== 世界版块 =====
   // 2026-12 在 GitHub 的服务器上实测可用、每天都有更新的订阅源。立场不同的中英文媒体都有，方便 AI 交叉核对、标明各方说法。

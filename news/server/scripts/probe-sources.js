@@ -5,7 +5,8 @@
 //   node scripts/probe-sources.js https://example.com/feed   试一个新地址（可以和来源 id 混着写）
 import { SOURCES } from '../src/lib/sources/config.js';
 import { parseFeed } from '../src/lib/sources/feed.js';
-import { parseTrending } from '../src/lib/sources/github.js';
+import { fetchTrending, parseTrending } from '../src/lib/sources/github.js';
+import { fetchText } from '../src/lib/sources/index.js';
 
 const args = process.argv.slice(2);
 const only = args.filter((a) => !/^https?:/.test(a));
@@ -14,6 +15,18 @@ const now = Date.now();
 const list = [...SOURCES.filter((x) => (!only.length && !extra.length) || only.includes(x.id)), ...extra];
 for (const s of list) {
   const t0 = Date.now();
+  if (s.kind === 'github-trending' && s.languages?.length) {
+    // 总榜和各语言分榜一起读
+    try {
+      const items = await fetchTrending(s, (url) => fetchText(url));
+      const top = [...items].sort((a, b) => (b.repo.starsToday ?? 0) - (a.repo.starsToday ?? 0)).slice(0, 5);
+      console.log(`✓ ${s.id} 总榜和 ${s.languages.length} 个语言分榜共 ${items.length} 个仓库 ${Date.now() - t0}ms${items.note ? `\n  ${items.note}` : ''}`);
+      console.log(`  今天新增 star 最多：${top.map((i) => `${i.title} +${i.repo.starsToday}`).join('、')}`);
+    } catch (err) {
+      console.log(`✗ ${s.id} ${err.message} (${Date.now() - t0}ms)`);
+    }
+    continue;
+  }
   try {
     const res = await fetch(s.url, {
       headers: { 'User-Agent': 'Mozilla/5.0 (compatible; tech-news-reader/1.0)', Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, text/html;q=0.8' },
