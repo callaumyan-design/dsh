@@ -3,16 +3,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
   COLLECTION,
-  UNFIT,
   MAX_PER_KIND,
   describeRepos,
   fetchReadmes,
   finalizeRepos,
   looksLikeCollection,
-  looksUnfit,
   readmeExcerpt,
   readmeUrl,
   recentRepos,
+  reselectRepos,
   shortlistRepos,
 } from '../src/lib/github-list.js';
 import { fetchTrending, languageUrl } from '../src/lib/sources/github.js';
@@ -50,11 +49,6 @@ test('仓库名像资料合集', () => {
   }
 });
 
-test('仓库名一看就不宜推荐', () => {
-  for (const name of ['twobirdsfly/Hentai-Park', 'x/nsfw-gallery', 'PornHubCLI/tool', 'a/xxx-video', 'r18/app']) assert.ok(looksUnfit(name), name);
-  for (const name of ['heygen-com/hyperframes', 'x/sextant', 'essex/tool', 'a/xxxhash']) assert.ok(!looksUnfit(name), name);
-});
-
 test('先按规则筛：去掉最近上过榜的、新增 star 不够的、资料合集，按今天新增排序', () => {
   const items = [
     repo('a/old-friend', 5000),
@@ -67,25 +61,26 @@ test('先按规则筛：去掉最近上过榜的、新增 star 不够的、资�
     repo('h/Hentai-Park', 9000),
   ];
   const out = shortlistRepos(items, { recent: new Set(['a/old-friend'.toLowerCase()]) });
-  assert.deepEqual(out.map((i) => i.title), ['f/top', 'e/mid', 'g/tie-small']);
+  // 只按规则筛，不按内容筛
+  assert.deepEqual(out.map((i) => i.title), ['h/Hentai-Park', 'f/top', 'e/mid', 'g/tie-small']);
   // 最近上过榜的按小写比较
   assert.deepEqual(shortlistRepos([repo('Big/Repo', 500)], { recent: new Set(['big/repo']) }), []);
   assert.equal(shortlistRepos(Array.from({ length: 30 }, (_, i) => repo(`x/r${i}`, 1000 + i))).length, 20);
 });
 
-test('定名单：去掉资料合集和不宜推荐的，同一类最多 4 个，最多 10 个；没有分类时按顺序取', () => {
+test('定名单：去掉资料合集，同一类最多 4 个，最多 10 个；没有分类时按顺序取', () => {
   const list = Array.from({ length: 16 }, (_, i) => repo(`x/r${i}`, 2000 - i));
-  const kinds = new Map([['x/r1', COLLECTION], ['x/r14', UNFIT], ...list.slice(2, 9).map((it) => [it.title, 'AI 智能体'])]);
+  const kinds = new Map([['x/r1', COLLECTION], ...list.slice(2, 9).map((it) => [it.title, 'AI 智能体'])]);
   const skipped = [];
   const out = finalizeRepos(list, (it) => kinds.get(it.title) ?? null, { onSkip: (it, why) => skipped.push(`${it.title} ${why}`) });
-  // r0 没分类；r1 是资料合集；r2–r5 是前 4 个智能体，r6–r8 超出同类上限；r9 起没分类；r14 不宜推荐
+  // r0 没分类；r1 是资料合集；r2–r5 是前 4 个智能体，r6–r8 超出同类上限；r9 起没分类
   assert.deepEqual(out.map((i) => i.title), ['x/r0', 'x/r2', 'x/r3', 'x/r4', 'x/r5', 'x/r9', 'x/r10', 'x/r11', 'x/r12', 'x/r13']);
   assert.deepEqual(skipped, [
     'x/r1 AI 判断是资料合集',
     'x/r6 “AI 智能体”已经有 4 个',
     'x/r7 “AI 智能体”已经有 4 个',
     'x/r8 “AI 智能体”已经有 4 个',
-    'x/r14 AI 判断是不宜推荐',
+    'x/r14 已经选满 10 个',
     'x/r15 已经选满 10 个',
   ]);
   assert.equal(MAX_PER_KIND, 4);
@@ -259,4 +254,26 @@ test('生成一期：按新标准选 GitHub 热榜', async () => {
   assert.deepEqual(ed2.github.map((b) => b.name), ['a/agent1', 'a/agent2', 'a/agent3', 'a/agent4', 'a/agent5', 'c/collection-ish', 'd/dev-tool']);
   assert.equal(ed2.github[0].tagline, null);
   assert.deepEqual(ed2.aiErrors, [{ step: 'github', message: 'quota' }]);
+});
+
+test('重排往期：从那一期存下的仓库里按新标准重挑，AI 没写到的留着原来的定位', async () => {
+  const brief = (name, starsToday, tagline) => ({ id: `gh-${name.replace('/', '--')}`, name, url: `https://github.com/${name}`, tagline, summary: `${name} 的简介`, image: null, repo: { language: 'Go', stars: 9000, starsToday } });
+  const edition = {
+    date: '2026-12-08',
+    github: [brief('a/shown-before', 3000, '旧1'), brief('b/slow', 60, '旧2'), brief('c/awesome-x', 2000, '旧3'), brief('d/new', 500, '旧4'), brief('e/newer', 900, '旧5')],
+  };
+  let prompt;
+  const ai = {
+    async generateJson(req) {
+      prompt = req.prompt;
+      return { items: [{ key: 'gh-e--newer', kind: '开发工具', tagline: '新定位', summary: '新简介' }] };
+    },
+  };
+  const { github, error } = await reselectRepos(edition, { ai, recent: new Set(['a/shown-before']), fetchImpl: async () => new Response('', { status: 404 }) });
+  assert.equal(error, null);
+  assert.deepEqual(github.map((b) => b.name), ['e/newer', 'd/new']);
+  assert.deepEqual(github[0], { id: 'gh-e--newer', name: 'e/newer', url: 'https://github.com/e/newer', tagline: '新定位', summary: '新简介', image: null, repo: { language: 'Go', stars: 9000, starsToday: 900 }, kind: '开发工具' });
+  assert.equal(github[1].tagline, '旧4');
+  assert.equal(github[1].summary, 'd/new 的简介');
+  assert.match(prompt, /描述：d\/new 的简介/);
 });

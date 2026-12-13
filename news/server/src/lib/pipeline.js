@@ -1,12 +1,12 @@
 // 每日流程：抓取 → AI 挑出当天大事并合并重复报道 → 写中文标题和摘要 → 找出每日信息差 → 生成当天这一期。
 // AI 任何一步失败都退回到“原标题 + 原简介”，新闻照常更新，失败原因记在 aiErrors 里。
 import { createHash } from 'node:crypto';
-import { collect, fetchText } from './sources/index.js';
+import { collect } from './sources/index.js';
 import { CATEGORIES_BY_CHANNEL, sourcesFor } from './sources/config.js';
 import { classify } from './classify.js';
 import { UNTRUSTED, safe } from './prompt-utils.js';
 import { findInsights } from './insights.js';
-import { describeRepos, fetchReadmes, finalizeRepos, shortlistRepos } from './github-list.js';
+import { pickRepos } from './github-list.js';
 
 export const MAX_CANDIDATES = 250;
 // 世界版块来源多、更新频繁，多给一些候选
@@ -241,8 +241,7 @@ export async function buildEdition({ ai: baseAi, channel = 'tech', now = new Dat
     .sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''))
     .slice(0, MAX_CANDIDATES_BY_CHANNEL[channel]);
   const products = items.filter((i) => i.section === 'products').slice(0, BRIEF_LIMIT);
-  // GitHub 热榜：先按规则筛出候选，AI 分类、写简介以后再定最后的名单（见 github-list.js）
-  const repoCandidates = shortlistRepos(items.filter((i) => i.section === 'github'), { recent: recentRepos });
+  const repoCandidates = items.filter((i) => i.section === 'github');
   const aiErrors = [];
 
   let headline = null;
@@ -293,24 +292,13 @@ export async function buildEdition({ ai: baseAi, channel = 'tech', now = new Dat
     }
   }
 
-  let repoTexts = new Map();
-  if (ai && repoCandidates.length) {
-    step = 'github';
-    try {
-      // README 只读开头 30 KB；读不到的只用一句话描述
-      const getText = (url) => fetchText(url, { fetchImpl, headers: { Accept: 'text/plain', Range: 'bytes=0-30000' }, timeoutMs: 10000 });
-      repoTexts = await describeRepos(ai, repoCandidates, await fetchReadmes(repoCandidates, getText));
-    } catch (err) {
-      log.error?.(`AI 处理 GitHub 热榜失败：${err.message}`);
-      aiErrors.push({ step: 'github', message: err.message });
-    }
+  // GitHub 热榜：按规则筛、AI 分类写简介、定名单（见 github-list.js）。AI 出错时名单按规则排好的顺序取
+  step = 'github';
+  const { items: github, briefs: githubList, error: githubError } = await pickRepos(repoCandidates, { ai, recent: recentRepos, fetchImpl });
+  if (githubError) {
+    log.error?.(`AI 处理 GitHub 热榜失败：${githubError.message}`);
+    aiErrors.push({ step: 'github', message: githubError.message });
   }
-  // 没有 AI 或 AI 出错时没有分类，只按规则排好的顺序取
-  const github = finalizeRepos(repoCandidates, (it) => repoTexts.get(it.id)?.kind ?? null);
-  const githubList = github.map((it) => {
-    const t = repoTexts.get(it.id);
-    return t ? { ...rawBrief(it), tagline: t.tagline, summary: t.summary, ...(t.kind ? { kind: t.kind } : {}) } : rawBrief(it);
-  });
 
   // 每日信息差：看全部资料，而不只是入选的大事
   let insights = [];

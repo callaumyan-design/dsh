@@ -1,12 +1,13 @@
 // GitHub 热榜怎么挑。候选来自 GitHub Trending 的总榜和几个语言分榜（sources/github.js）。
 //   1. 最近 30 天上过榜的不再出现
 //   2. 今天新增 star 少于 100 的不要；按今天新增的 star 从多到少排（不用 GitHub 自己的排序）
-//   3. 不收资料合集（精选清单、教程、课程、书、面试题、提示词合集等）和不宜推荐的（成人内容、赌博、外挂等）：
-//      先按仓库名筛一遍，AI 写简介时再判断一遍
+//   3. 不收资料合集（精选清单、教程、课程、书、面试题、提示词合集等）：先按仓库名筛一遍，AI 写简介时再判断一遍
 //   4. AI 给每个仓库分类，同一类最多 4 个
 //   5. 最多 10 个，不够就少放
+// 只按这些规则筛，不按内容的好坏、对错筛。
 // 写简介时把 README 的开头也给 AI 看，不只看一句话描述（有的仓库没有描述）。
 import { safe } from './prompt-utils.js';
+import { fetchText } from './sources/index.js';
 
 export const REPEAT_DAYS = 30;
 export const MIN_STARS_TODAY = 100;
@@ -15,8 +16,7 @@ export const MAX_PER_KIND = 4;
 /** 交给 AI 写简介和分类的候选数：比最后要的多一些，去掉资料合集、限制同类之后还够 */
 export const SHORTLIST = 20;
 export const COLLECTION = '资料合集';
-export const UNFIT = '不宜推荐';
-export const REPO_KINDS = ['AI 智能体', 'AI 模型与推理', '开发工具', '基础设施', '安全', '应用', COLLECTION, UNFIT, '其他'];
+export const REPO_KINDS = ['AI 智能体', 'AI 模型与推理', '开发工具', '基础设施', '安全', '应用', COLLECTION, '其他'];
 
 // 仓库名里有这些词的，基本都是资料合集
 const COLLECTION_WORDS = new Set([
@@ -30,12 +30,6 @@ export function looksLikeCollection(fullName) {
   return name.includes('from-scratch') || name.split(/[-_.]+/).some((w) => COLLECTION_WORDS.has(w));
 }
 
-/** 名字一看就不宜推荐（成人内容）的仓库，连同用户名一起看 */
-export function looksUnfit(fullName) {
-  const name = String(fullName).toLowerCase();
-  return /hentai|porn|nsfw|onlyfans/.test(name) || name.split(/[-_./]+/).some((w) => ['sex', 'xxx', 'r18'].includes(w));
-}
-
 /**
  * 按规则先筛一遍、排好序：去掉最近上过榜的、今天新增 star 不够的、一看名字就是资料合集的。
  * @param {object[]} items GitHub Trending 的条目
@@ -45,13 +39,13 @@ export function shortlistRepos(items, { recent = new Set(), minStarsToday = MIN_
   return items
     .filter((it) => !recent.has(it.title.toLowerCase()))
     .filter((it) => (it.repo?.starsToday ?? 0) >= minStarsToday)
-    .filter((it) => !looksLikeCollection(it.title) && !looksUnfit(it.title))
+    .filter((it) => !looksLikeCollection(it.title))
     .sort((a, b) => b.repo.starsToday - a.repo.starsToday || (b.repo.stars ?? 0) - (a.repo.stars ?? 0))
     .slice(0, limit);
 }
 
 /**
- * AI 分好类以后：去掉资料合集和不宜推荐的，同一类最多 perKind 个，一共最多 max 个。
+ * AI 分好类以后：去掉资料合集，同一类最多 perKind 个，一共最多 max 个。
  * 没有分类的（没有 AI 或 AI 出错）不受同类限制，按原来的顺序取。
  * @param {object[]} list shortlistRepos 的结果
  * @param {(item: object) => string|null} kindOf
@@ -62,7 +56,7 @@ export function finalizeRepos(list, kindOf = () => null, { max = MAX_REPOS, perK
   const out = [];
   for (const it of list) {
     const kind = kindOf(it);
-    if (kind === COLLECTION || kind === UNFIT) onSkip(it, `AI 判断是${kind}`);
+    if (kind === COLLECTION) onSkip(it, `AI 判断是${kind}`);
     else if (out.length >= max) onSkip(it, `已经选满 ${max} 个`);
     else if (kind && (counts.get(kind) ?? 0) >= perKind) onSkip(it, `“${kind}”已经有 ${perKind} 个`);
     else {
@@ -88,6 +82,8 @@ export async function recentRepos(store, date, { days = REPEAT_DAYS, channel = '
 // ===== README =====
 
 const README_FILES = ['README.md', 'readme.md'];
+/** 读 README 用：只读开头 30 KB，10 秒超时 */
+export const readmeGetter = (fetchImpl = fetch) => (url) => fetchText(url, { fetchImpl, headers: { Accept: 'text/plain', Range: 'bytes=0-30000' }, timeoutMs: 10000 });
 export const readmeUrl = (fullName, file = README_FILES[0]) => `https://raw.githubusercontent.com/${fullName}/HEAD/${file}`;
 
 /** README（Markdown）转成纯文字，取开头一段：图片、徽章、链接地址、代码、HTML 标签、表格都去掉 */
@@ -176,10 +172,10 @@ const REPO_SYSTEM = `你是中文科技新闻 App「晨读」的编辑，负责�
   · 安全：安全工具、渗透测试、密钥和权限管理
   · 应用：给普通用户用的软件、可以自己部署的服务、游戏相关的工具
   · ${COLLECTION}：主要是文字资料而不是能运行的软件，比如精选清单、教程、课程、书、面试题、学习路线、提示词合集
-  · ${UNFIT}：成人内容、赌博、游戏外挂和作弊工具、盗版资源站、刷量和诈骗等灰产工具
   · 其他：都不像的
 - tagline：一句话说清它是什么，不超过 25 个字。
 - summary：1 到 2 句中文介绍，说明它解决什么问题、适合谁。只写资料里能支撑的内容，不要夸大。
+- 照实写每个仓库是什么、做什么，不评价好坏，也不回避。
 - 专有名词保留通用写法（如 Rust、Kubernetes、MCP）。
 - key 原样照抄。
 
@@ -228,4 +224,66 @@ async function describeBatch(ai, repos, readmes) {
     .join('\n\n');
   const out = await ai.generateJson({ system: REPO_SYSTEM, prompt: `今天的 ${repos.length} 个仓库：\n\n${list}`, schema: REPO_SCHEMA });
   return new Map((out.items ?? []).map((r) => [String(r.key), { kind: REPO_KINDS.includes(r.kind) ? r.kind : null, tagline: r.tagline, summary: r.summary }]));
+}
+
+// ===== 一步挑完 =====
+
+/** 存进这一期的样子 */
+export function repoBrief(it, text) {
+  return {
+    id: it.id,
+    name: it.title,
+    url: it.url,
+    tagline: text?.tagline || null,
+    summary: text?.summary || it.summary || null,
+    image: it.image ?? null,
+    ...(it.repo ? { repo: it.repo } : {}),
+    ...(text?.kind ? { kind: text.kind } : {}),
+  };
+}
+
+/**
+ * 从候选里挑出 GitHub 热榜：规则筛 → 读 README → AI 分类、写简介 → 定名单。
+ * AI 出错时不分类、没有简介，名单按规则排好的顺序取，错误放在 error 里。
+ * @param {object[]} candidates GitHub Trending 的条目
+ * @param {{ai?: object|null, recent?: Set<string>, fetchImpl?: typeof fetch, onSkip?: Function}} opts
+ * @returns {Promise<{items: object[], briefs: object[], error: Error|null}>} items 是选上的原始条目，briefs 是存进这一期的
+ */
+export async function pickRepos(candidates, { ai = null, recent = new Set(), fetchImpl = fetch, onSkip } = {}) {
+  const shortlist = shortlistRepos(candidates, { recent });
+  let texts = new Map();
+  let error = null;
+  if (ai && shortlist.length) {
+    try {
+      texts = await describeRepos(ai, shortlist, await fetchReadmes(shortlist, readmeGetter(fetchImpl)));
+    } catch (err) {
+      error = err;
+    }
+  }
+  const items = finalizeRepos(shortlist, (it) => texts.get(it.id)?.kind ?? null, { onSkip });
+  return { items, briefs: items.map((it) => repoBrief(it, texts.get(it.id))), error };
+}
+
+/**
+ * 重排往期的 GitHub 热榜：GitHub 查不到过去某天的榜单，只能从那一期存下的仓库里按现在的标准重新挑。
+ * 存下的简介当作描述（原来的英文描述没有存）。
+ * @param {object} edition 往期
+ * @returns {Promise<{github: object[], error: Error|null}>} 新的 github 这一栏
+ */
+export async function reselectRepos(edition, opts = {}) {
+  const candidates = (edition.github ?? []).map((b) => ({
+    id: b.id,
+    sourceName: 'GitHub Trending',
+    section: 'github',
+    lang: 'en',
+    title: b.name,
+    url: b.url,
+    summary: b.summary,
+    image: b.image ?? null,
+    repo: b.repo,
+  }));
+  const { briefs, error } = await pickRepos(candidates, opts);
+  // AI 没写到的（比如那一批被内容审核拦下），留着原来的一句话定位
+  const before = new Map((edition.github ?? []).map((b) => [b.id, b]));
+  return { github: briefs.map((b) => (b.tagline ? b : { ...b, tagline: before.get(b.id)?.tagline ?? null })), error };
 }
