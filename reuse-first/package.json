@@ -1,0 +1,14 @@
+{
+  "name": "reuse-first",
+  "private": true,
+  "version": "1.0.0",
+  "description": "让 AI 在动手造轮子之前，先去找现成的开源项目",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "search": "node skill/scripts/search.mjs"
+  }
+}
