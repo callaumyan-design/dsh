@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, Clapperboard, Download, ImageIcon, ImagePlus, Link2, Loader2, Maximize2 } from 'lucide-react';
 import { IconButton, Modal } from '@/components/ui/primitives';
-import { fetchStoredMedia } from '@/lib/ai/browser-media';
+import { fetchStoredMedia, forgetMediaLink, signedMediaLink } from '@/lib/ai/browser-media';
 import { aspectValue, extOf } from '@/lib/ai/media';
 import { cn } from '@/lib/utils';
 import type { GeneratedMedia, GenProgress } from '@/lib/types';
@@ -10,20 +10,27 @@ import { addFiles } from '@/store/composer';
 import { toast } from '@/store/ui';
 import { useT } from '@/i18n';
 
-// Stored files need the session token, so they are fetched once and shown from blob: URLs.
+// Stored files are shown through signed links, so the browser caches images and streams videos (they start playing
+// before the whole file has arrived). Servers that can't sign links get the old way: fetch with the session token,
+// then show a blob: URL.
 const blobUrls = new Map<string, Promise<string>>();
+
+function blobSrc(url: string): Promise<string> {
+  let p = blobUrls.get(url);
+  if (!p) {
+    p = fetchStoredMedia(url).then((b) => URL.createObjectURL(b));
+    p.catch(() => blobUrls.delete(url));
+    blobUrls.set(url, p);
+  }
+  return p;
+}
 
 function srcOf(m: GeneratedMedia): string | Promise<string> {
   if (m.dataUrl) return m.dataUrl;
   if (!m.url) return '';
   if (!m.url.startsWith('/api/media/')) return m.url;
-  let p = blobUrls.get(m.url);
-  if (!p) {
-    p = fetchStoredMedia(m.url).then((b) => URL.createObjectURL(b));
-    p.catch(() => blobUrls.delete(m.url!));
-    blobUrls.set(m.url, p);
-  }
-  return p;
+  const url = m.url;
+  return signedMediaLink(url).then((link) => link ?? blobSrc(url));
 }
 
 export function useMediaSrc(m: GeneratedMedia): { src: string; failed: boolean; retry(): void } {
@@ -45,7 +52,13 @@ export function useMediaSrc(m: GeneratedMedia): { src: string; failed: boolean; 
       live = false;
     };
   }, [m.url, m.dataUrl, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
-  return { ...state, retry: () => setAttempt((n) => n + 1) };
+  return {
+    ...state,
+    retry: () => {
+      if (m.url) forgetMediaLink(m.url);
+      setAttempt((n) => n + 1);
+    },
+  };
 }
 
 async function blobOf(m: GeneratedMedia): Promise<Blob> {
@@ -155,15 +168,23 @@ function ImageItem({ m, single, onOpen }: { m: GeneratedMedia; single: boolean; 
 function VideoItem({ m }: { m: GeneratedMedia }) {
   const t = useT();
   const { src, failed, retry } = useMediaSrc(m);
+  const [broken, setBroken] = useState(false);
   return (
     <div className="group relative max-w-xl overflow-hidden rounded-xl border border-line bg-black" data-generated-video="">
-      {failed ? (
-        <button type="button" onClick={retry} className="flex aspect-video w-full items-center justify-center gap-1.5 text-xs text-white/70 hover:text-white">
+      {failed || broken ? (
+        <button
+          type="button"
+          onClick={() => {
+            setBroken(false);
+            retry();
+          }}
+          className="flex aspect-video w-full items-center justify-center gap-1.5 text-xs text-white/70 hover:text-white"
+        >
           <AlertTriangle className="size-4" />
           {t('media.loadFailed')}
         </button>
       ) : src ? (
-        <video src={src} controls playsInline preload="metadata" className="block max-h-[70vh] w-full" />
+        <video src={src} controls playsInline preload="metadata" onError={() => setBroken(true)} className="block max-h-[70vh] w-full" />
       ) : (
         <div className="flex aspect-video items-center justify-center">
           <Loader2 className="size-5 animate-spin text-white/60" />

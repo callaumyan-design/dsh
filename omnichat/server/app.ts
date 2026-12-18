@@ -9,6 +9,8 @@ import {
   decryptSecret,
   encryptSecret,
   hashPassword,
+  hmacSign,
+  safeEqual,
   maskKey,
   randomId,
   randomToken,
@@ -295,6 +297,8 @@ export function createApp(opts: AppOptions) {
     const path = c.req.path;
     if (path === '/api/health' || path.startsWith('/api/auth/status') || path === '/api/auth/login' || path === '/api/auth/register')
       return next();
+    // Signed media links carry their own authorization (checked by the route): <img> and <video> can't send a token.
+    if (c.req.method === 'GET' && path.startsWith('/api/media/') && c.req.query('s')) return next();
     const auth = c.req.header('authorization') ?? '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
     if (!token) fail(401, 'Not signed in');
@@ -854,18 +858,54 @@ export function createApp(opts: AppOptions) {
     return c.json({ url, mime, size: data.length });
   });
 
-  // Serves a stored file to its owner, with byte ranges so videos can seek.
+  /** Signature of a link to one stored file for one user, valid until `exp` (unix seconds). */
+  async function mediaSignature(c: Context<AppEnv>, userId: string, id: string, exp: number) {
+    return (await hmacSign(await getSecret(c, c.get('db')), `media:${userId}:${id}:${exp}`)).slice(0, 32);
+  }
+
+  // Signed links to stored files, so pages can hand them straight to <img> / <video>: the browser then caches images
+  // and streams videos (starting to play before the whole file has arrived) instead of downloading them first.
+  app.post('/api/media/sign', async (c) => {
+    if (!opts.media) return c.json({ error: 'This deployment has no media store' }, 501);
+    const body = (await c.req.json().catch(() => null)) as { urls?: unknown } | null;
+    const urls = Array.isArray(body?.urls) ? body.urls.filter((u): u is string => typeof u === 'string').slice(0, 500) : [];
+    const userId = c.get('user').id;
+    // Valid for 7-8 days, the same all day long so that links (and the browser's cache of them) stay stable.
+    const exp = (Math.floor(Date.now() / 86_400_000) + 8) * 86_400;
+    const signed: Record<string, string> = {};
+    for (const url of urls) {
+      const id = url.startsWith('/api/media/') ? url.slice('/api/media/'.length) : '';
+      if (!MEDIA_ID_RE.test(id)) continue;
+      const q = new URLSearchParams({ u: userId, e: String(exp), s: await mediaSignature(c, userId, id, exp) });
+      signed[url] = `${url}?${q}`;
+    }
+    return c.json({ signed, expires: exp * 1000 });
+  });
+
+  // Serves a stored file to its owner (signed in, or through a signed link), with byte ranges so videos can seek.
   app.get('/api/media/:id', async (c) => {
     const id = c.req.param('id');
     if (!opts.media || !MEDIA_ID_RE.test(id)) fail(404, 'Not found');
-    const userId = c.get('user').id;
+    let userId: string;
+    let maxAge = 31536000;
+    const sig = c.req.query('s');
+    if (sig) {
+      const u = c.req.query('u') ?? '';
+      const exp = Number(c.req.query('e'));
+      if (!u || !Number.isFinite(exp) || exp * 1000 < Date.now()) fail(403, 'Link expired');
+      if (!safeEqual(sig, await mediaSignature(c, u, id, exp))) fail(403, 'Invalid link');
+      userId = u;
+      maxAge = Math.max(0, Math.floor(exp - Date.now() / 1000));
+    } else {
+      userId = c.get('user').id;
+    }
     const st = await opts.media.stat(userId, id);
     if (!st) fail(404, 'Not found');
     const headers = new Headers({
       'content-type': MEDIA_TYPES[id.split('.').pop()!] ?? 'application/octet-stream',
       'accept-ranges': 'bytes',
       // The id is random and the file never changes.
-      'cache-control': 'private, max-age=31536000, immutable',
+      'cache-control': `private, max-age=${maxAge}, immutable`,
     });
     const range = /^bytes=(\d*)-(\d*)$/.exec(c.req.header('range') ?? '');
     if (range && st.size > 0 && (range[1] || range[2])) {

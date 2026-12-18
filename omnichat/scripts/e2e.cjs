@@ -379,6 +379,8 @@ async function send(page, text) {
     const v = document.querySelector('[data-generated-video] video');
     return v && v.readyState >= 1 && v.duration > 0;
   }, null, { timeout: 15000 });
+  const videoSrc = await a.locator('[data-generated-video] video').getAttribute('src');
+  if (!/^\/api\/media\/.+\.mp4\?u=.+&e=\d+&s=/.test(videoSrc ?? '')) throw new Error(`expected the video to stream from a signed link, got ${videoSrc}`);
   await waitIdle(a);
   await a.screenshot({ path: path.join(OUT, '13-video-generated.png') });
   ok('the video job was polled on the server, stored, and plays in the page');

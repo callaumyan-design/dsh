@@ -174,9 +174,19 @@ async function doFlush() {
   }
 }
 
+let pullAgain: Promise<void> | null = null;
+
 export function pull(): Promise<void> {
   if (!active || !handlers) return Promise.resolve();
-  if (pulling) return pulling;
+  // The running pull may have read the server before the change this caller knows about (e.g. a chat named right
+  // after its reply): pull once more when it ends. Callers in the meantime share that one follow-up.
+  if (pulling) {
+    pullAgain ??= pulling.then(() => {
+      pullAgain = null;
+      return pull();
+    });
+    return pullAgain;
+  }
   const h = handlers;
   pulling = (async () => {
     const since = cursor ? Math.max(0, cursor - OVERLAP_MS) : 0;

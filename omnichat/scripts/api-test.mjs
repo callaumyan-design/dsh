@@ -307,6 +307,22 @@ check('duration and aspect map onto /videos', lg?.seconds === '8' && lg.size ===
 fr = await mediaFetch(vid?.url ?? '/api/media/x');
 check('the video is served', fr.status === 200 && fr.headers.get('content-type') === 'video/mp4', fr.status);
 
+r = await call('/api/media/sign', { body: { urls: [vid?.url, '/api/media/not-a-media-id', 42] } });
+const link = r.json?.signed?.[vid?.url];
+check('stored files get signed links (and nothing else does)', !!link && Object.keys(r.json.signed).length === 1 && r.json.expires > Date.now() + 6 * 86_400_000, r.json);
+fr = await fetch(BASE + (link ?? '/x'));
+check('a signed link loads without a session', fr.status === 200 && fr.headers.get('content-type') === 'video/mp4' && /max-age=\d+/.test(fr.headers.get('cache-control') ?? ''), fr.status);
+fr = await fetch(BASE + (link ?? '/x'), { headers: { range: 'bytes=0-99' } });
+check('signed links serve byte ranges, so videos stream', fr.status === 206 && (await fr.arrayBuffer()).byteLength === 100, fr.status);
+fr = await fetch(BASE + (link ?? '/x').replace(/s=[^&]+/, 's=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'));
+check('a tampered signature is refused', fr.status === 403, fr.status);
+fr = await fetch(BASE + (link ?? '/x').replace(/e=\d+/, (m) => `e=${Number(m.slice(2)) + 86400}`));
+check('changing the expiry breaks the signature', fr.status === 403, fr.status);
+fr = await fetch(BASE + (link ?? '/x').replace(/e=\d+/, 'e=1000'));
+check('expired links are refused', fr.status === 403, fr.status);
+fr = await fetch(BASE + (imgs[0]?.url ?? '/x') + (link ?? '?').slice(link?.indexOf('?') ?? 0));
+check("one file's signature doesn't open another file", fr.status === 403, fr.status);
+
 await startAndLeave(genBody('c-img', 'a-relay', 'relay-kling-v2', ask('a city at night', { params: { media: { seconds: 5, aspect: '16:9' } } })));
 msg = await done('c-img', 'a-relay', 60_000);
 lg = await lastLog('video-relay');
