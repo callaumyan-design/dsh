@@ -1,0 +1,46 @@
+name: 提示词热榜
+
+# 纯静态页面，不需要构建：测试通过后把 prompts/site 原样发布到 /prompts/。
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'prompts/**'
+      - '.github/workflows/prompts.yml'
+  pull_request:
+    paths:
+      - 'prompts/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: prompts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: prompts-site
+          path: prompts/site
+
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/publish-pages.yml
+    with:
+      project: prompts
+      artifact: prompts-site

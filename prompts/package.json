@@ -1,0 +1,15 @@
+{
+  "name": "prompt-radar",
+  "private": true,
+  "version": "1.0.0",
+  "description": "提示词热榜：汇总公开来源里热门的、实测过的、很多人在用的提示词",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "update": "node scripts/update.mjs",
+    "preview": "python3 -m http.server 8080 --directory site",
+    "test": "node --test test/*.test.mjs"
+  }
+}

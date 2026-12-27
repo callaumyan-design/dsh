@@ -18,5 +18,10 @@
     "path": "reset",
     "title": "AI 额度重置日历",
     "description": "Codex、Claude、Antigravity 给所有人重置额度的记录，附下次重置的概率预测"
+  },
+  {
+    "path": "prompts",
+    "title": "提示词热榜",
+    "description": "公开来源里热门的、实测过的、很多人在用的 AI 提示词，标明依据和出处，一键复制"
   }
 ]

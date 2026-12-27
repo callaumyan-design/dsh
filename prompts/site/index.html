@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>提示词热榜</title>
+<meta name="claude:search" content="提示词热榜：把几个公开来源里热门的、实测过的、很多人在用的 AI 提示词汇总成一个中文列表。可以搜索，按写作、编程、图片、视频等分类筛选，填好占位符后一键复制，也能收藏和添加自己的提示词。每条都标出上榜依据和原始出处。类似 prompt library、awesome prompts。">
+<meta name="description" content="汇总公开来源里热门的、实测过的、很多人在用的 AI 提示词，每条都标明依据和出处">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <a class="back" id="back" href="../">← 首页</a>
+    <h1>提示词热榜</h1>
+    <p class="muted" id="summary">正在读取…</p>
+  </header>
+
+  <div class="tools">
+    <label class="sr-only" for="q">搜索提示词</label>
+    <input id="q" type="search" placeholder="搜索，比如：小红书、产品海报、代码审查" autocomplete="off" spellcheck="false">
+    <div class="tabs" id="views" role="group" aria-label="看哪一类">
+      <button type="button" data-view="all">全部</button>
+      <button type="button" data-view="recent">近期热门</button>
+      <button type="button" data-view="tested">实测有效</button>
+      <button type="button" data-view="used">很多人在用</button>
+      <button type="button" data-view="saved">我的</button>
+    </div>
+    <div class="chips" id="cats" role="group" aria-label="分类"></div>
+  </div>
+  <p class="muted" id="hint"></p>
+
+  <div class="mine-tools" id="mine-tools" hidden>
+    <button type="button" class="primary" id="add">添加提示词</button>
+    <button type="button" id="export">复制备份</button>
+    <button type="button" id="import">导入备份</button>
+  </div>
+
+  <p class="muted" id="count" role="status"></p>
+  <ol id="list"></ol>
+  <button type="button" id="more" hidden>再显示一些</button>
+
+  <footer>
+    <h2>数据来源</h2>
+    <ul id="sources"></ul>
+    <p>“推荐”顺序：不同来源的数字没法直接比大小，所以各来源按自己的名次轮流排。提示词版权归原作者，这里只整理并链接到出处。已去掉成人内容、越狱、换脸和灰产类。</p>
+  </footer>
+</main>
+
+<dialog id="detail" aria-labelledby="d-title">
+  <div class="dialog-head">
+    <div>
+      <h2 id="d-title"></h2>
+      <p class="muted" id="d-sub"></p>
+    </div>
+    <button type="button" class="close" data-close aria-label="关闭">✕</button>
+  </div>
+  <div class="dialog-body">
+    <div class="tags" id="d-tags"></div>
+    <ul class="retests" id="d-retests"></ul>
+    <img id="d-image" alt="" loading="lazy" hidden>
+    <fieldset id="d-vars" hidden>
+      <legend>填好再复制</legend>
+      <div id="d-fields"></div>
+    </fieldset>
+    <div class="tabs" id="d-lang" role="group" aria-label="语言" hidden>
+      <button type="button" data-lang="text">原文</button>
+      <button type="button" data-lang="textZh">中文</button>
+    </div>
+    <pre id="d-text" tabindex="0"></pre>
+  </div>
+  <div class="dialog-foot">
+    <button type="button" class="primary" id="d-copy">复制提示词</button>
+    <button type="button" id="d-save"></button>
+    <button type="button" id="d-edit" hidden>修改</button>
+    <a id="d-link" target="_blank" rel="noopener">看原帖</a>
+  </div>
+</dialog>
+
+<dialog id="editor" aria-labelledby="e-title">
+  <form method="dialog" id="e-form">
+    <div class="dialog-head"><h2 id="e-title">添加提示词</h2><button type="button" class="close" data-close aria-label="关闭">✕</button></div>
+    <div class="dialog-body">
+      <p class="muted">在小红书、抖音、公众号看到好用的，贴到这里。只保存在这个浏览器里。</p>
+      <label for="e-name">标题</label>
+      <input id="e-name" required maxlength="100">
+      <label for="e-text">提示词</label>
+      <textarea id="e-text" rows="8" required></textarea>
+      <label for="e-cat">分类</label>
+      <select id="e-cat"></select>
+      <label for="e-url">出处链接（可不填）</label>
+      <input id="e-url" type="url" placeholder="https://">
+    </div>
+    <div class="dialog-foot"><button type="submit" class="primary">保存</button><button type="button" data-close>取消</button></div>
+  </form>
+</dialog>
+
+<dialog id="importer" aria-labelledby="i-title">
+  <form method="dialog" id="i-form">
+    <div class="dialog-head"><h2 id="i-title">导入备份</h2><button type="button" class="close" data-close aria-label="关闭">✕</button></div>
+    <div class="dialog-body">
+      <label for="i-text">把之前“复制备份”得到的内容贴进来，会合并到现有收藏</label>
+      <textarea id="i-text" rows="8" required></textarea>
+      <p class="error" id="i-error" role="alert"></p>
+    </div>
+    <div class="dialog-foot"><button type="submit" class="primary">导入</button><button type="button" data-close>取消</button></div>
+  </form>
+</dialog>
+
+<div id="toast" role="status"></div>
+</body>
+</html>

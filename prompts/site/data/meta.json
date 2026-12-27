@@ -1,0 +1,55 @@
+{
+  "updated": "2026-12-27",
+  "sources": [
+    {
+      "key": "aishort",
+      "name": "AiShort",
+      "home": "https://www.aishort.top/",
+      "repo": "https://github.com/rockbenben/ChatGPT-Shortcut",
+      "license": "MIT",
+      "signal": "累计复制次数",
+      "updated": "2026-12-27",
+      "count": 154
+    },
+    {
+      "key": "ximage",
+      "name": "X 图片提示词（MeiGen 整理）",
+      "home": "https://www.meigen.ai",
+      "repo": "https://github.com/jau123/nanobanana-trending-prompts",
+      "license": "CC BY 4.0",
+      "signal": "X 点赞和浏览",
+      "updated": "2026-12-27",
+      "count": 146
+    },
+    {
+      "key": "xvideo",
+      "name": "X 视频提示词（goodcase.ai 整理）",
+      "home": "https://goodcase.ai",
+      "repo": "https://github.com/LearnPrompt/awesome-seedance",
+      "license": "MIT",
+      "signal": "X 加权互动量、换模型复测",
+      "updated": "2026-12-27",
+      "count": 192
+    },
+    {
+      "key": "promptschat",
+      "name": "prompts.chat",
+      "home": "https://prompts.chat",
+      "repo": "https://github.com/f/prompts.chat",
+      "license": "CC0 1.0",
+      "signal": "社区投票数",
+      "updated": "2026-12-27",
+      "count": 116
+    },
+    {
+      "key": "gptimage",
+      "name": "awesome-gpt-image-2",
+      "home": "https://github.com/freestylefly/awesome-gpt-image-2",
+      "repo": "https://github.com/freestylefly/awesome-gpt-image-2",
+      "license": "MIT",
+      "signal": "编辑精选（没有热度数字）",
+      "updated": "2026-12-27",
+      "count": 25
+    }
+  ]
+}
