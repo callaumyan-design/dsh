@@ -1,36 +1,8 @@
-// 各台机器共用的小工具：缓动、时间线、镜头取景、环境光、画布贴图。
+// 3D 机器共用的小工具：镜头取景、环境光、画布贴图，以及 time.js 里的缓动和时间线。
 import * as THREE from './vendor/three.js';
 export { THREE };
 
-export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-export const span = (t, a, b) => clamp((t - a) / (b - a));
-export const mix = (a, b, k) => a + (b - a) * k;
-export const smooth = (x) => x * x * (3 - 2 * x);
-export const ease = {
-  io: (x) => (x < 0.5 ? 4 * x ** 3 : 1 - ((2 - 2 * x) ** 3) / 2),
-  out: (x) => 1 - (1 - x) ** 3,
-  in: (x) => x ** 3,
-  back: (x) => 1 + 2.4 * (x - 1) ** 3 + 1.4 * (x - 1) ** 2,
-};
-
-/** 一段从 0 走到 end 的时间。cues 是 [时刻, 函数]，走到就执行；跳过时不补放。 */
-export class Timeline {
-  constructor() { this.t = 0; this.end = 0; this.rate = 1; this.cues = []; }
-  get running() { return this.t < this.end; }
-  start(end, cues = []) {
-    this.t = 0;
-    this.end = end;
-    this.cues = cues.map(([at, fn]) => ({ at, fn }));
-    return new Promise((done) => { this.done = done; });
-  }
-  tick(dt) {
-    if (!this.running) return;
-    this.t = Math.min(this.end, this.t + dt * this.rate);
-    this.cues = this.cues.filter((c) => { if (c.at > this.t) return true; c.fn(); return false; });
-    if (!this.running) this.finish();
-  }
-  finish() { this.t = this.end; this.cues = []; this.done?.(); this.done = null; }
-}
+export * from './time.js';
 
 /** 让画面中心落在界面文字以外的空白区域正中，并返回空白区域在距离 1 处能看到的宽高。 */
 export function fitView(camera, { w, h, top, bottom }) {

@@ -11,6 +11,25 @@ function shapeOf(sides) {
   return new CANNON.ConvexPolyhedron({ vertices: s.verts.map((v) => new CANNON.Vec3(...v)), faces: s.faces.map((f) => [...f.idx]) });
 }
 
+/** 桌面像个浅托盘：边上微微翘起，骰子会滚回中间；挨得太近的会互相滑开，
+ *  这样就不会叠着、靠着停下来。力只在需要时加，滚动的样子不受影响。 */
+const APART = { 6: 2.1, 10: 2.25, 20: 2.45 };
+function steer(bodies, sides, x, z) {
+  const push = (b, ax, az) => { b.wakeUp(); b.velocity.x += ax * STEP; b.velocity.z += az * STEP; };
+  bodies.forEach((b, i) => {
+    const p = b.position;
+    if (Math.abs(p.x) > x) push(b, -Math.sign(p.x) * 34, 0);
+    if (Math.abs(p.z) > z) push(b, 0, -Math.sign(p.z) * 34);
+    for (let j = i + 1; j < bodies.length; j++) {
+      const o = bodies[j], dx = o.position.x - p.x, dz = o.position.z - p.z, d = Math.hypot(dx, dz), k = d / APART[sides];
+      if (k >= 1) continue;
+      const a = d > 0.05 ? Math.atan2(dz, dx) : i * 2.4, f = 20 + 46 * (1 - k);
+      push(b, -Math.cos(a) * f, -Math.sin(a) * f);
+      push(o, Math.cos(a) * f, Math.sin(a) * f);
+    }
+  });
+}
+
 function attempt(sides, n, { x, z }, rand) {
   const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -52, 0) });
   world.allowSleep = true;
@@ -28,9 +47,9 @@ function attempt(sides, n, { x, z }, rand) {
     world.addBody(b);
   };
   plane(0, 0, 0, -Math.PI / 2, 0);
-  plane(-x, 0, 0, 0, Math.PI / 2);
-  plane(x, 0, 0, 0, -Math.PI / 2);
-  plane(0, 0, -z, 0, 0);
+  plane(-x - 1.5, 0, 0, 0, Math.PI / 2);
+  plane(x + 1.5, 0, 0, 0, -Math.PI / 2);
+  plane(0, 0, -z - 1.5, 0, 0);
   plane(0, 0, z + 6, 0, Math.PI);
 
   const r = (a, b) => a + rand() * (b - a);
@@ -54,6 +73,7 @@ function attempt(sides, n, { x, z }, rand) {
   const frames = [];
   let still = 0;
   for (; step < 7 / STEP && still < 12; step++) {
+    if (step * STEP > 0.55) steer(bodies, sides, x, z);
     world.step(STEP);
     const f = new Float32Array(n * 7);
     bodies.forEach((b, i) => f.set([b.position.x, b.position.y, b.position.z, b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w], i * 7));

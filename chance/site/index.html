@@ -9,6 +9,8 @@
 <meta name="theme-color" content="#b5122b">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="stage.js">
+<link rel="modulepreload" href="vendor/three.js">
 <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -31,11 +33,13 @@
   </span>
 </header>
 
+<div id="notice" role="status" hidden><span></span> <button id="reload" type="button" hidden>重新加载</button><button id="got-it" type="button">知道了</button></div>
+
 <footer>
   <output id="result" aria-live="polite"></output>
   <div class="deck">
     <button id="spec" type="button" popovertarget="panel" aria-label="设置范围和个数"></button>
-    <button id="go" type="button">掷</button>
+    <button id="go" type="button" aria-busy="true">载入中</button>
   </div>
   <nav id="tabs" aria-label="换一种方式"></nav>
 </footer>
@@ -53,6 +57,7 @@
     </span>
   </div>
   <label class="row" for="unique"><span>这几个数互不重复</span><input id="unique" type="checkbox" role="switch"></label>
+  <label class="row" for="motion"><span>播放动画</span><input id="motion" type="checkbox" role="switch" checked></label>
   <p>数字由系统的加密随机数决定，范围内每个数机会相同；动画只负责把它演出来。</p>
 </section>
 

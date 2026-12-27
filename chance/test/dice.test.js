@@ -28,10 +28,10 @@ for (const [sides, S] of Object.entries(SOLIDS)) {
   });
 }
 
-test('物理：骰子停稳、留在画面里，少量时都能平放', () => {
+test('物理：骰子都停稳、放平、留在画面里', () => {
   for (const [sides, n] of [[6, 1], [6, 6], [10, 2], [10, 8], [20, 3]]) {
-    const runs = Array.from({ length: 6 }, () => simulate(sides, n, { x: 4, z: 3 }, 400));
+    const runs = Array.from({ length: 6 }, () => simulate(sides, n, { x: 4, z: 3 }, 3000));
     assert.ok(runs.every((r) => r.inside && r.tops.length === n), `${sides} 面 × ${n}：滚出了画面`);
-    if (n <= 3) assert.ok(runs.every((r) => r.ok), `${sides} 面 × ${n}：没有放平`);
+    assert.ok(runs.every((r) => r.ok), `${sides} 面 × ${n}：没有放平`);
   }
 });

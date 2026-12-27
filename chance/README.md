@@ -23,7 +23,12 @@
 - 声音全部现场合成，右上角可以关
 - 历史记录最近 100 次，可以复制；设置和历史只存在这台设备的浏览器里
 - 第一次打开会自动抽一次，之后打开只显示上次的结果
-- 系统开了“减弱动态效果”时直接给结果；浏览器没有 WebGL 时改成普通的大数字
+- 动画可以在设置里关掉，关掉后直接给结果。系统开了“减弱动态效果”时不自动演开场，但自己按下去照样演（动画就是这个应用的内容）
+- 双击的第二下不算“跳过”；开场没演完就按，会马上正式抽一次
+
+## 看不到 3D 时
+
+浏览器没开硬件加速、或者 3D 部分没加载成功时，六台机器都改用 `machines/flat.js` 里的平面版（普通画布，同样有完整动画），并在页面上方说明原因。某一台在某个显卡上画不出来时，只有那一台换成平面版。
 
 ## 公平吗
 
@@ -37,9 +42,9 @@
 
 - `site/app.js`：界面和流程；`site/style.css`：每台机器一种底色、一种墨色，界面只用这两种颜色
 - `site/rng.js`：随机数和中文数字（纯函数，有测试）
-- `site/machines/`：六台机器，按需加载。都提供 `resize`、`show`（直接显示）、`draw`（演一遍，返回 Promise）、`skip`、`update`、`render`；加一台新的，照着写一个文件，再登记到 `app.js` 的 `MACHINES` 和 `style.css` 开头的颜色
+- `site/machines/`：六台机器，按需加载，另有平面版 `flat.js` 和最后的退路 `plain.js`（只有一个大数字）。都提供 `resize`、`show`（直接显示）、`draw`（演一遍，返回 Promise）、`skip`、`update`、`render`；加一台新的，照着写一个文件，再登记到 `app.js` 的 `MACHINES` 和 `style.css` 开头的颜色
 - `site/solids.js`、`site/throw.js`：骰子的几何和物理（有测试）
-- `site/sound.js`：合成声音；`site/stage.js`：共用的镜头、时间线、影棚灯光
+- `site/sound.js`：合成声音；`site/stage.js`：3D 共用的镜头和影棚灯光；`site/time.js`：缓动和时间线
 - `site/vendor/`、`site/fonts/`：[three.js](https://threejs.org/)、[cannon-es](https://github.com/pmndrs/cannon-es)（都是 MIT）和裁剪过的字体（思源黑体、思源宋体、马善政楷书、Bodoni Moda、Outfit、Archivo，都是 SIL OFL 1.1）。由 `scripts/vendor.sh` 生成；升级库、用到新的 three 类、界面里加了新汉字时重新跑一遍
 
 测试：`npm test`。本地预览：`npm run preview`，然后打开 <http://localhost:8080/>（用了 ES 模块，直接双击 `index.html` 打不开）。

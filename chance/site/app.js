@@ -26,6 +26,12 @@ if (!Array.isArray(log)) log = [];
 let last = null;      // 最近一次：{ values, spec }
 let busy = null;      // 正在演的那一次
 let hurry = false;    // 跳过剩下的动画
+let opening = false;  // 正在演的是打开页面时自动的那次
+let again = false;    // 开场没演完就按了：马上正式抽一次
+let eager = false;    // 还没载入完就按了：载入完马上抽
+let began = 0;
+let motion = store.get('motion', true) !== false;
+let trouble = '';     // 用不了 3D 的原因：gl 没有 WebGL，load 没加载成功
 let meta = null, machine = null;
 const made = {};
 
@@ -34,10 +40,17 @@ let renderer = null, THREE = null;
 const fonts = [['900 20px Song', '第签'], ['20px Brush', '偶'], ['800 20px Bodoni', '1'], ['700 20px Outfit', '1'], ['900 20px Archivo', '1']];
 async function boot() {
   const wait = Promise.all(fonts.map(([f, s]) => document.fonts.load(f, s).catch(() => {})));
+  const engine = import('./stage.js').then((m) => m.THREE, (e) => { console.error(e); trouble = 'load'; });
   await Promise.race([wait, new Promise((r) => setTimeout(r, 4000))]);
-  try {
-    THREE = (await import('./stage.js')).THREE;
-    renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, alpha: true, powerPreference: 'high-performance' });
+  THREE = await engine;
+  if (!THREE) return;
+  // 有的显卡只肯给低配的画布，退一步再试一次
+  for (const more of [{ antialias: true, powerPreference: 'high-performance' }, { antialias: false }]) {
+    try { renderer = new THREE.WebGLRenderer({ canvas: $('gl'), alpha: true, ...more }); break; } catch { trouble = 'gl'; }
+  }
+  if (renderer) {
+    trouble = '';
+    renderer.debug.onShaderError = (gl, program) => { console.error('着色器不兼容', gl.getProgramInfoLog(program)); broken = true; };
     renderer.setClearColor(0, 0);
     renderer.toneMapping = THREE.NeutralToneMapping;
     renderer.shadowMap.enabled = true;
@@ -45,10 +58,10 @@ async function boot() {
     // 手机切到后台可能收走显存，回来时重开一遍最省事（结果和设置都存着）
     $('gl').addEventListener('webglcontextlost', (e) => e.preventDefault());
     $('gl').addEventListener('webglcontextrestored', () => location.reload());
-  } catch { renderer = null; $('gl').remove(); }
+  }
 }
 
-let dirty = true, resizing = 0;
+let dirty = true, resizing = 0, broken = false;
 let quality = 1, slow = 0;   // 平均每帧用时，太慢就降清晰度
 function viewport() {
   const w = innerWidth, h = innerHeight;
@@ -75,16 +88,56 @@ function frame(now) {
   before = now;
   if (!machine) return;
   if (busy) slow = slow * 0.95 + dt * 0.05;
-  machine.update(dt, now / 1000);
-  if (machine.idle && !dirty) return;
-  dirty = false;
-  machine.render();
+  try {
+    machine.update(dt, now / 1000);
+    if (machine.idle && !dirty) return;
+    dirty = false;
+    machine.render();
+    if (broken && !machine.flat) throw new Error('3D 画不出来');
+  } catch (e) { degrade(e); }
 }
 
 // —— 换机器 ——
 async function make(m) {
-  if (!renderer) return (made.plain ??= (await import('./machines/plain.js')).default({ stage }));
-  return (made[m.id] ??= (await m.load()).default({ renderer, sound, small: Math.min(innerWidth, innerHeight) < 560 }));
+  if (made[m.id]) return made[m.id];
+  if (renderer) {
+    try { return (made[m.id] = (await m.load()).default({ renderer, sound, small: Math.min(innerWidth, innerHeight) < 560 })); } catch (e) { console.error(e); trouble = 'load'; }
+  }
+  return (made[m.id] = await flat(m));
+}
+/** 不用 3D 的版本；连它也起不来就只剩一个大数字 */
+async function flat(m) {
+  try { return Object.assign((await import('./machines/flat.js')).default({ id: m.id, stage, sound }), { flat: true }); } catch (e) {
+    console.error(e);
+    return (made.plain ??= Object.assign((await import('./machines/plain.js')).default({ stage }), { flat: true }));
+  }
+}
+/** 3D 版演到一半出错：这台换成平面版，别的机器不受影响 */
+let falling = false;
+async function degrade(e) {
+  if (falling || !machine || machine.flat) return;
+  falling = true;
+  console.error(e);
+  broken = false;
+  trouble ||= 'gl';
+  const bad = machine, m = meta, next = await flat(m);
+  made[m.id] = next;
+  if (machine === bad) {
+    machine = next;
+    fit();
+    const show = playing ?? last;
+    if (show) machine.show(showable(show), show.spec);
+    bad.skip();
+    explain();
+  }
+  falling = false;
+}
+function explain() {
+  stage.classList.toggle('is-flat', !!machine.flat);
+  const text = !machine.flat ? '' : trouble === 'load' ? '3D 部分没加载成功，现在演的是简化版。' : '浏览器没有开启 3D 加速，现在演的是简化版。想看 3D 版，请在浏览器设置里打开“使用硬件加速”，再重启浏览器。';
+  $('notice').hidden = !text || store.get('told') === trouble;
+  $('notice').firstElementChild.textContent = text;
+  $('reload').hidden = trouble !== 'load';
 }
 let changing = null;
 async function choose(id, from) {
@@ -104,17 +157,14 @@ async function choose(id, from) {
     setTimeout(() => paint(m), 260);
     await go.finished.catch(() => {});
   } else paint(m);
-  let next;
-  try { next = await make(m); } catch (e) {
-    console.error(e);
-    renderer = null;
-    $('gl')?.remove();
-    next = await make(m);
-  }
+  const next = await make(m);
   meta = m;
   machine = next;
-  fit();
-  if (last) machine.show(showable(last), last.spec);
+  explain();
+  try {
+    fit();
+    if (last) machine.show(showable(last), last.spec);
+  } catch (e) { await degrade(e); }
   dirty = true;
   store.set('machine', m.id);
   if (location.hash.slice(1) !== m.id) history.replaceState(null, '', '#' + m.id);
@@ -128,7 +178,7 @@ async function choose(id, from) {
 }
 function paint(m) {
   root.dataset.machine = m.id;
-  $('go').textContent = m.verb;
+  if (meta) $('go').textContent = m.verb;
   for (const t of document.querySelectorAll('.tab')) t.setAttribute('aria-current', t.dataset.id === m.id);
   document.querySelector('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue('--ground').trim();
 }
@@ -137,20 +187,38 @@ const showable = ({ values, spec: s }) => (machine.batch?.(values.length, s) ? v
 
 // —— 抽 ——
 function go() {
-  if (!machine || changing) return;
-  if (busy) { hurry = true; machine.skip(); return; }
+  if (!machine) { eager = true; return; }
+  if (changing) return;
+  if (busy) {
+    if (opening) again = true;
+    else if (performance.now() - began < 700) return;   // 双击的第二下不算“跳过”
+    hurry = true;
+    machine.skip();
+    return;
+  }
+  start();
+}
+function start(first = false) {
   for (const p of document.querySelectorAll('[popover]:popover-open')) p.hidePopover();
   slow = 1 / 60;
+  began = performance.now();
+  opening = first;
+  again = false;
   busy = perform().finally(() => {
-    busy = null;
+    busy = playing = null;
+    opening = false;
     $('go').textContent = meta.verb;
+    if (again) { again = false; setTimeout(go); }
     if (slow > 1 / 32 && quality > 0.3) { quality *= 0.6; fit(); }
   });
 }
+let playing = null;
 async function perform() {
   const values = draw(spec), s = { ...spec }, m = machine, id = meta.id;
-  hurry = calm.matches;
-  $('go').textContent = '跳过';
+  playing = { values, spec: s };
+  // 系统要求减弱动态时，不自动演开场；自己按下去的照样演，不想看可以在设置里关掉
+  hurry = !motion || (opening && calm.matches);
+  $('go').textContent = opening || hurry ? meta.verb : '跳过';
   $('result').replaceChildren();
   if (values.length === 1 || m.batch?.(values.length, s)) {
     m.rate = 1;
@@ -165,6 +233,7 @@ async function perform() {
     }
   }
   dirty = true;
+  if (again) return;   // 开场被打断，那个数不算
   last = { values, spec: s };
   log = [{ t: Date.now(), m: id, r: [s.min, s.max], v: values }, ...log].slice(0, 100);
   store.set('log', log);
@@ -239,6 +308,11 @@ $('less').addEventListener('click', () => setSpec({ count: spec.count - 1 }, tru
 $('more').addEventListener('click', () => setSpec({ count: spec.count + 1 }, true));
 $('unique').addEventListener('change', (e) => setSpec({ unique: e.target.checked }, true));
 
+$('motion').checked = motion;
+$('motion').addEventListener('change', (e) => { motion = e.target.checked; store.set('motion', motion); });
+$('reload').addEventListener('click', () => location.reload());
+$('got-it').addEventListener('click', () => { store.set('told', trouble); $('notice').hidden = true; });
+
 // —— 声音 ——
 function setSound(v) {
   sound.on = v;
@@ -282,4 +356,9 @@ if (recent?.v?.length && recent.r?.length === 2) {
   tell(recent.v);
 }
 requestAnimationFrame(frame);
-boot().then(() => { fit(); return choose(wanted); }).then(() => { fit(); if (!last) go(); });
+boot().then(() => { fit(); return choose(wanted); }).then(() => {
+  fit();
+  $('go').textContent = meta.verb;
+  $('go').removeAttribute('aria-busy');
+  if (eager) go(); else if (!last) start(true);
+});
