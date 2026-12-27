@@ -1,6 +1,6 @@
-name: 提示词热榜更新数据
+name: 提示词精选更新数据
 
-# 每周一 08:47（北京时间）从五个公开来源重新取数，提交到 main，然后发布到网站。
+# 每周一 08:47（北京时间）重新取数（自动部分和热度数字；精选正文不自动改），提交到 main，然后发布到网站。
 # 也可以在 Actions 页面手动运行。不需要任何 API key。
 on:
   schedule:
@@ -43,7 +43,7 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git commit -m "提示词热榜：更新数据"
+          git commit -m "提示词精选：更新数据"
           git push
           echo "changed=true" >> "$GITHUB_OUTPUT"
 

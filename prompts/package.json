@@ -2,7 +2,7 @@
   "name": "prompt-radar",
   "private": true,
   "version": "1.0.0",
-  "description": "提示词热榜：汇总公开来源里热门的、实测过的、很多人在用的提示词",
+  "description": "提示词精选：逐条读过再收的 AI 提示词，写明为什么值得用",
   "type": "module",
   "engines": {
     "node": ">=22"

@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>提示词热榜</title>
-<meta name="claude:search" content="提示词热榜：把几个公开来源里热门的、实测过的、很多人在用的 AI 提示词汇总成一个中文列表。可以搜索，按写作、编程、图片、视频等分类筛选，填好占位符后一键复制，也能收藏和添加自己的提示词。每条都标出上榜依据和原始出处。类似 prompt library、awesome prompts。">
-<meta name="description" content="汇总公开来源里热门的、实测过的、很多人在用的 AI 提示词，每条都标明依据和出处">
+<title>提示词精选</title>
+<meta name="claude:search" content="提示词精选：从开源项目和提示词社区里挑出来的 AI 提示词，每条都写明为什么值得用、怎么用，填好空格一键复制。覆盖写作、编程、学习、工作、生活、图片、视频，另有换模型实测过的和 X 上近期热门的视频提示词，也能收藏和添加自己的。类似 prompt library、awesome prompts、提示词库。">
+<meta name="description" content="逐条读过再收的 AI 提示词，写明为什么值得用、怎么用，填空后一键复制">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
@@ -15,18 +15,17 @@
 <main>
   <header>
     <a class="back" id="back" href="../">← 首页</a>
-    <h1>提示词热榜</h1>
+    <h1>提示词精选</h1>
     <p class="muted" id="summary">正在读取…</p>
   </header>
 
   <div class="tools">
     <label class="sr-only" for="q">搜索提示词</label>
-    <input id="q" type="search" placeholder="搜索，比如：小红书、产品海报、代码审查" autocomplete="off" spellcheck="false">
+    <input id="q" type="search" placeholder="搜索，比如：会议、合同、产品图" autocomplete="off" spellcheck="false">
     <div class="tabs" id="views" role="group" aria-label="看哪一类">
-      <button type="button" data-view="all">全部</button>
-      <button type="button" data-view="recent">近期热门</button>
+      <button type="button" data-view="picks">精选</button>
       <button type="button" data-view="tested">实测有效</button>
-      <button type="button" data-view="used">很多人在用</button>
+      <button type="button" data-view="recent">近期热门</button>
       <button type="button" data-view="saved">我的</button>
     </div>
     <div class="chips" id="cats" role="group" aria-label="分类"></div>
@@ -46,7 +45,7 @@
   <footer>
     <h2>数据来源</h2>
     <ul id="sources"></ul>
-    <p>“推荐”顺序：不同来源的数字没法直接比大小，所以各来源按自己的名次轮流排。提示词版权归原作者，这里只整理并链接到出处。已去掉成人内容、越狱、换脸和灰产类。</p>
+    <p>提示词版权归原作者，这里只整理并链接到出处。精选里有些做过小改动：去掉文件头和延伸阅读链接、把变量换成可以填的空、去掉对其他文件的引用。标题和“为什么值得用”是这里写的，不是原作者写的。<a href="licenses.txt">各项目的许可证</a></p>
   </footer>
 </main>
 
@@ -59,6 +58,7 @@
     <button type="button" class="close" data-close aria-label="关闭">✕</button>
   </div>
   <div class="dialog-body">
+    <div class="why" id="d-why" hidden></div>
     <div class="tags" id="d-tags"></div>
     <ul class="retests" id="d-retests"></ul>
     <img id="d-image" alt="" loading="lazy" hidden>
@@ -70,6 +70,7 @@
       <button type="button" data-lang="text">原文</button>
       <button type="button" data-lang="textZh">中文</button>
     </div>
+    <label class="check" id="d-zh-row" hidden><input type="checkbox" id="d-zh" checked> 开头加一句“请全程用中文回答”</label>
     <pre id="d-text" tabindex="0"></pre>
   </div>
   <div class="dialog-foot">

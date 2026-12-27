@@ -1,13 +1,18 @@
-// 五个公开来源。每个来源负责两件事：
-//   fetch(get)      把原始数据取回来（get 由 lib/fetch.mjs 提供）
-//   parse(raw, now) 整理成统一格式，挑出够热门 / 有证据的，按热度从高到低排好
+// 公开来源。每个来源负责两件事：
+//   fetch(get)   把原始数据取回来（get 由 lib/fetch.mjs 提供）
+//   parse(raw)   整理成统一格式，按热度从高到低排好
+// 标了 auto 的来源会自动出现在“实测有效”“近期热门”里；其他来源只用来给精选名单供稿。
 //
 // 统一格式：
 //   { id, title, zh, text, textZh, cat, author, url, date, image, metrics, retests, pick }
 //   title 原标题；zh 中文标题；text 提示词全文；textZh 中文译文（有的来源自带）
 //   metrics 来源给出的原始数字，不同来源之间不能直接比大小
-import { isRecent, isTested } from '../site/lib.js';
+import { readFileSync } from 'node:fs';
 import { parseCsv } from './csv.mjs';
+import { librarySources } from './library.mjs';
+
+/** 人工精选名单（逐条读过），顺序就是页面上的顺序 */
+export const PICKS = JSON.parse(readFileSync(new URL('../data/picks.json', import.meta.url), 'utf8'));
 
 export const CATS = ['写作', '编程', '学习', '工作', '生活', '图片', '视频', '技能'];
 
@@ -44,12 +49,11 @@ const aishort = {
     return cards
       .filter((c) => c['zh-Hans']?.prompt && c.count >= MIN_COPIES)
       .map((c) => {
-        const { title, prompt, description, remark } = c['zh-Hans'];
+        const { title, prompt, description } = c['zh-Hans'];
         return {
           id: `as-${c.id}`,
           title,
           zh: title,
-          note: remark || null,
           text: prompt,
           textZh: hasChinese(description) && description !== prompt && !isMostlyChinese(prompt) ? description : null,
           cat: aishortCat(c.tags),
@@ -75,6 +79,7 @@ const ximage = {
   repo: 'https://github.com/jau123/nanobanana-trending-prompts',
   license: 'CC BY 4.0',
   signal: 'X 点赞和浏览',
+  auto: true,
   async fetch(get) {
     const files = await get.repo('jau123/nanobanana-trending-prompts', ['/prompts/prompts.json']);
     return JSON.parse(files.get('prompts/prompts.json'));
@@ -104,8 +109,6 @@ export function headline(text, max = 60) {
 }
 
 // ---------- 视频提示词：X 互动量 + 换模型重跑的复测结果 ----------
-export const VIDEO_TESTED = 130;
-export const VIDEO_RECENT = 100;
 const xvideo = {
   key: 'xvideo',
   name: 'X 视频提示词（goodcase.ai 整理）',
@@ -113,12 +116,13 @@ const xvideo = {
   repo: 'https://github.com/LearnPrompt/awesome-seedance',
   license: 'MIT',
   signal: 'X 加权互动量、换模型复测',
+  auto: true,
   async fetch(get) {
     const files = await get.repo('learnprompt/awesome-seedance', ['/data/cases.json']);
     return JSON.parse(files.get('data/cases.json')).cases;
   },
-  parse(cases, now) {
-    const all = cases
+  parse(cases) {
+    return cases
       .filter((c) => c.promptFull && c.provenanceVerified)
       .map((c) => {
         const tid = tweetId(c.sourceUrl);
@@ -142,9 +146,6 @@ const xvideo = {
         };
       })
       .sort(byHeat('interactions'));
-    const tested = all.filter(isTested).slice(0, VIDEO_TESTED);
-    const recent = all.filter((e) => isRecent(e.date, now)).slice(0, VIDEO_RECENT);
-    return [...new Set([...tested, ...recent])].sort(byHeat('interactions'));
   },
 };
 
@@ -230,5 +231,4 @@ const gptimage = {
   },
 };
 
-/** 顺序就是“推荐”排序里轮流出场的顺序：文字提示词用处最广，放最前 */
-export const SOURCES = [aishort, ximage, xvideo, promptschat, gptimage];
+export const SOURCES = [...librarySources(PICKS), aishort, promptschat, ximage, xvideo, gptimage];

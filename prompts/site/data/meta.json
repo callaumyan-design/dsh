@@ -2,6 +2,78 @@
   "updated": "2026-12-27",
   "sources": [
     {
+      "key": "mattpocock",
+      "name": "mattpocock/skills",
+      "home": "https://github.com/mattpocock/skills",
+      "repo": "https://github.com/mattpocock/skills",
+      "license": "MIT",
+      "signal": "项目 GitHub 星标 35.8 万（2026-12-27）",
+      "library": true,
+      "updated": "2026-12-27",
+      "parsed": 5,
+      "count": 5
+    },
+    {
+      "key": "superpowers",
+      "name": "Superpowers",
+      "home": "https://github.com/obra/superpowers",
+      "repo": "https://github.com/obra/superpowers",
+      "license": "MIT",
+      "signal": "项目 GitHub 星标 34.4 万（2026-12-27）",
+      "library": true,
+      "updated": "2026-12-27",
+      "parsed": 2,
+      "count": 2
+    },
+    {
+      "key": "fabric",
+      "name": "Fabric",
+      "home": "https://github.com/danielmiessler/Fabric",
+      "repo": "https://github.com/danielmiessler/Fabric",
+      "license": "MIT",
+      "signal": "项目 GitHub 星标 4.5 万（2026-12-27）",
+      "library": true,
+      "updated": "2026-12-27",
+      "parsed": 7,
+      "count": 7
+    },
+    {
+      "key": "pmskills",
+      "name": "pm-skills",
+      "home": "https://github.com/phuryn/pm-skills",
+      "repo": "https://github.com/phuryn/pm-skills",
+      "license": "MIT",
+      "signal": "项目 GitHub 星标 2.9 万（2026-12-27）",
+      "library": true,
+      "updated": "2026-12-27",
+      "parsed": 11,
+      "count": 11
+    },
+    {
+      "key": "humanizer",
+      "name": "Humanizer-zh",
+      "home": "https://github.com/op7418/Humanizer-zh",
+      "repo": "https://github.com/op7418/Humanizer-zh",
+      "license": "MIT",
+      "signal": "项目 GitHub 星标 2.6 万（2026-12-27）",
+      "library": true,
+      "updated": "2026-12-27",
+      "parsed": 1,
+      "count": 1
+    },
+    {
+      "key": "yao",
+      "name": "yao-open-prompts",
+      "home": "https://github.com/yaojingang/yao-open-prompts",
+      "repo": "https://github.com/yaojingang/yao-open-prompts",
+      "license": "CC BY 4.0",
+      "signal": "项目 GitHub 星标 0.3 万（2026-12-27）",
+      "library": true,
+      "updated": "2026-12-27",
+      "parsed": 5,
+      "count": 5
+    },
+    {
       "key": "aishort",
       "name": "AiShort",
       "home": "https://www.aishort.top/",
@@ -9,27 +81,8 @@
       "license": "MIT",
       "signal": "累计复制次数",
       "updated": "2026-12-27",
-      "count": 154
-    },
-    {
-      "key": "ximage",
-      "name": "X 图片提示词（MeiGen 整理）",
-      "home": "https://www.meigen.ai",
-      "repo": "https://github.com/jau123/nanobanana-trending-prompts",
-      "license": "CC BY 4.0",
-      "signal": "X 点赞和浏览",
-      "updated": "2026-12-27",
-      "count": 146
-    },
-    {
-      "key": "xvideo",
-      "name": "X 视频提示词（goodcase.ai 整理）",
-      "home": "https://goodcase.ai",
-      "repo": "https://github.com/LearnPrompt/awesome-seedance",
-      "license": "MIT",
-      "signal": "X 加权互动量、换模型复测",
-      "updated": "2026-12-27",
-      "count": 192
+      "parsed": 160,
+      "count": 3
     },
     {
       "key": "promptschat",
@@ -39,7 +92,30 @@
       "license": "CC0 1.0",
       "signal": "社区投票数",
       "updated": "2026-12-27",
-      "count": 116
+      "parsed": 217,
+      "count": 10
+    },
+    {
+      "key": "ximage",
+      "name": "X 图片提示词（MeiGen 整理）",
+      "home": "https://www.meigen.ai",
+      "repo": "https://github.com/jau123/nanobanana-trending-prompts",
+      "license": "CC BY 4.0",
+      "signal": "X 点赞和浏览",
+      "updated": "2026-12-27",
+      "parsed": 196,
+      "count": 19
+    },
+    {
+      "key": "xvideo",
+      "name": "X 视频提示词（goodcase.ai 整理）",
+      "home": "https://goodcase.ai",
+      "repo": "https://github.com/LearnPrompt/awesome-seedance",
+      "license": "MIT",
+      "signal": "X 加权互动量、换模型复测",
+      "updated": "2026-12-27",
+      "parsed": 1191,
+      "count": 66
     },
     {
       "key": "gptimage",
@@ -49,7 +125,8 @@
       "license": "MIT",
       "signal": "编辑精选（没有热度数字）",
       "updated": "2026-12-27",
-      "count": 25
+      "parsed": 26,
+      "count": 2
     }
   ]
 }

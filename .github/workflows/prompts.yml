@@ -1,4 +1,4 @@
-name: 提示词热榜
+name: 提示词精选
 
 # 纯静态页面，不需要构建：测试通过后把 prompts/site 原样发布到 /prompts/。
 on:

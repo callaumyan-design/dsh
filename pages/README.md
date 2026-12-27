@@ -9,7 +9,7 @@
 | `/weekly/` | GitHub 热榜周刊 | `weekly.yml`（出刊：`weekly-issue.yml`） |
 | `/ip/` | IP 检测 | `ip.yml` |
 | `/reset/` | AI 额度重置日历 | `reset.yml` |
-| `/prompts/` | 提示词热榜 | `prompts.yml`（更新数据：`prompts-update.yml`） |
+| `/prompts/` | 提示词精选 | `prompts.yml`（更新数据：`prompts-update.yml`） |
 
 ## 为什么互不干扰
 
