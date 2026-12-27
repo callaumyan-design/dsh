@@ -9,6 +9,7 @@
 | `/weekly/` | GitHub 热榜周刊 | `weekly.yml`（出刊：`weekly-issue.yml`） |
 | `/ip/` | IP 检测 | `ip.yml` |
 | `/reset/` | AI 额度重置日历 | `reset.yml` |
+| `/chance/` | 偶得（随机数） | `chance.yml` |
 
 ## 为什么互不干扰
 

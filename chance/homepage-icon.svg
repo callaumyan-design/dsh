@@ -1,0 +1,14 @@
+<!-- 偶得：一颗骰子，三个面，点数 5、2、1。给起始页（callaum.com）用：白色图形，底是透明的，主页上由网页垫一块毛玻璃。
+     不要给它加 filter（投影、模糊）或 mask：iPhone 的 Safari 会把带这些效果的 svg 图片按低分辨率画，图标会糊。 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <g stroke="#fff" stroke-width="5" stroke-linejoin="round">
+    <path d="M60 22 94 41 60 60 26 41z" fill="#fff"/>
+    <path d="M24 49 56 67v34L24 83z" fill="#fff" fill-opacity=".72" stroke-opacity=".72"/>
+    <path d="M96 49 64 67v34l32-18z" fill="#fff" fill-opacity=".45" stroke-opacity=".45"/>
+  </g>
+  <g fill="#0f172a" fill-opacity=".62">
+    <ellipse cx="60" cy="41" rx="8" ry="4.8"/>
+    <ellipse cx="33" cy="65" rx="3.6" ry="5"/><ellipse cx="47" cy="85" rx="3.6" ry="5"/>
+    <ellipse cx="72" cy="72" rx="3.2" ry="4.6"/><ellipse cx="88" cy="63" rx="3.2" ry="4.6"/><ellipse cx="80" cy="75" rx="3.2" ry="4.6"/><ellipse cx="72" cy="89" rx="3.2" ry="4.6"/><ellipse cx="88" cy="80" rx="3.2" ry="4.6"/>
+  </g>
+</svg>

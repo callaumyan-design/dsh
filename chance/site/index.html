@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN" data-machine="dice">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>偶得</title>
+<meta name="claude:search" content="随机数生成器：设定范围和个数，按一下就得到随机数字。六种全屏 3D 演法任选：掷骰子、摇签筒、星群聚成数字、水墨晕开成字、翻点墙、摇号机，各有一套颜色和声音，附历史记录。也叫抽签、摇号、掷骰子、抽奖工具，random number generator。">
+<meta name="description" content="随机数生成器：掷骰、求签、观星、落墨、翻点、摇号，六种方式得到一个随机数">
+<meta name="theme-color" content="#b5122b">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main id="stage" aria-label="点一下开始"><canvas id="gl" aria-hidden="true"></canvas></main>
+<div id="wipe" aria-hidden="true"></div>
+
+<header>
+  <h1>偶得</h1>
+  <!-- 只在“我的小工具”站点里显示 -->
+  <a id="home" href="../" hidden>首页</a>
+  <span class="tools">
+    <button id="mute" type="button" class="round" aria-pressed="false" aria-label="关闭声音">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/></svg>
+    </button>
+    <button id="past" type="button" class="round" popovertarget="log" aria-label="历史记录">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5L4.5 8.8M4.5 4.5v4.3h4.3M12 8v4.3l2.8 1.8"/></svg>
+    </button>
+    <!-- 作为 Claude Artifact 打开时才有内容，别处不显示 -->
+    <claude-comment></claude-comment><claude-share></claude-share>
+  </span>
+</header>
+
+<footer>
+  <output id="result" aria-live="polite"></output>
+  <div class="deck">
+    <button id="spec" type="button" popovertarget="panel" aria-label="设置范围和个数"></button>
+    <button id="go" type="button">掷</button>
+  </div>
+  <nav id="tabs" aria-label="换一种方式"></nav>
+</footer>
+
+<section id="panel" popover aria-label="范围和个数">
+  <div class="range">
+    <label for="min">从</label><input id="min" type="number" inputmode="numeric" min="0" max="9999">
+    <label for="max">到</label><input id="max" type="number" inputmode="numeric" min="0" max="9999">
+  </div>
+  <div id="presets" class="chips" role="group" aria-label="常用范围"></div>
+  <div class="row">
+    <span id="count-label">一次取几个</span>
+    <span class="stepper" role="group" aria-labelledby="count-label">
+      <button id="less" type="button" aria-label="少取一个">−</button><b id="count">1</b><button id="more" type="button" aria-label="多取一个">+</button>
+    </span>
+  </div>
+  <label class="row" for="unique"><span>这几个数互不重复</span><input id="unique" type="checkbox" role="switch"></label>
+  <p>数字由系统的加密随机数决定，范围内每个数机会相同；动画只负责把它演出来。</p>
+</section>
+
+<section id="log" popover aria-label="历史记录">
+  <ol id="entries"></ol>
+  <div class="chips"><button id="copy" type="button">复制全部</button><button id="wipe-log" type="button">清空</button></div>
+</section>
+</body>
+</html>

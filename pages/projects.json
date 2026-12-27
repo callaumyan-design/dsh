@@ -18,5 +18,10 @@
     "path": "reset",
     "title": "AI 额度重置日历",
     "description": "Codex、Claude、Antigravity 给所有人重置额度的记录，附下次重置的概率预测"
+  },
+  {
+    "path": "chance",
+    "title": "偶得",
+    "description": "随机数生成器：掷骰、求签、观星、落墨、翻点、摇号，六种方式得到一个随机数"
   }
 ]
