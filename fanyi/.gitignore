@@ -1,0 +1,4 @@
+# 发布工具在本地生成的缓存，以及本地密钥
+.wrangler/
+.dev.vars
+node_modules/
