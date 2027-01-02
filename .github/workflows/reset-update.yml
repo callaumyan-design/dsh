@@ -1,12 +1,12 @@
 name: AI 额度重置日历（自动更新）
 
-# 每天北京时间 09:23 和 21:23 去两个追踪站看有没有新的重置，写进 reset/site/resets.json，
+# 每 3 小时去两个追踪站看有没有新的重置，写进 reset/site/resets.json，
 # 提交到 main 并发布网站。不用 AI，也不需要任何密钥。也可以在 Actions 页面手动运行。
 # 没有新重置时，每天也会提交一次“最后检查”的日期，这样在页面上就能看出它还在跑。
 # callaum.com 上的日历直接读 GitHub 网站上的 resets.json，所以也跟着更新，不用重新发布起始页。
 on:
   schedule:
-    - cron: '23 1,13 * * *'
+    - cron: '23 */3 * * *'
   workflow_dispatch:
 
 permissions:

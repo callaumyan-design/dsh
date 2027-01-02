@@ -107,6 +107,7 @@ h1 { order: -1; margin: 0; font-size: 1.05rem; font-weight: 600; letter-spacing:
 
 .sub { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin: 0.9rem 0 1.1rem; }
 .tally { margin: 0; color: var(--muted); font-size: 0.92rem; }
+.tally span { display: block; }
 .tally b { color: var(--ink); font-weight: 600; }
 .keys { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; font-size: 0.85rem; }
 .keys span { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.2rem 0.7rem 0.2rem 0.45rem; border-radius: 999px; background: var(--cell); color: var(--muted); }
