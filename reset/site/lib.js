@@ -214,6 +214,50 @@ export function summarize(fc) {
   return { within, best, median };
 }
 
+/** fc 里从第一天到第 n 天至少重置一次的概率；planned（官方预告的那天）按 ANNOUNCED_P 算。 */
+export function chanceWithin(fc, n, planned = null) {
+  return 1 - fc.slice(0, n).reduce((none, f) => none * (1 - (f.day === planned ? Math.max(f.p, ANNOUNCED_P) : f.p)), 1);
+}
+
+// ---- 官方预告 ----
+//
+// 猜单独某一天基本没用（回测只比平均频率准 6%），但 Codex 的人常常提前几小时到一天说“明天下午 4 点前重置”。
+// 用下面的规则把 2026-08-15 到 2027-01-01 逐小时重放：标过 27 次，22 次当天兑现，25 次误差不超过一天；
+// 同期 30 次重置里 19 次事先有预告。
+
+export const ANNOUNCED_P = 0.8;
+const HOUR = 3600e3;
+
+/**
+ * 从 nextreset.org 的公开数据（/api/v1/events.json）里找出还没兑现的最新预告。
+ * landed：这家已经发生的重置时间（毫秒）。返回 { day, source } 或 null。
+ */
+export function pendingAnnouncement(api, landed, now) {
+  let latest = null;
+  const done = [...landed];
+  for (const e of api.events) {
+    for (const x of e.evidence) {
+      const time = Date.parse(x.publishedAt);
+      if (time > now) continue;
+      if (x.role === 'confirmation' || x.role === 'rollout') done.push(time);
+      else if (['announcement', 'timing_update'].includes(x.role) && !(latest?.time >= time)) latest = { time, event: e, source: x.sourceUrl };
+    }
+  }
+  if (!latest) return null;
+  const { time, event, source } = latest;
+  const text = event.targetWindowText ?? '';
+  if (/days|week/i.test(text)) return null; // “接下来 28 天”这种不算哪天
+  // 有明确时间就用；只说 today / 几点前的，通常 5 小时左右；说 tomorrow 或没说时间的，20 小时左右
+  const given = Date.parse(event.expectedAt);
+  const expected = given > time ? given : time + (!text || /tomorrow/i.test(text) ? 20 : 5) * HOUR;
+  if (now > expected + 12 * HOUR) return null;
+  // 同一条帖子常常既说“这次好了”又说“明天还有一次”，所以只看它之后的重置
+  if (done.some((t) => t > time + 60e3 && t <= now)) return null;
+  // 有的重置只有“今天会重置”这一条帖子，没有“已完成”，收录的就是它本身：那天已经涂色，不用再标
+  if (done.some((t) => t >= time - 60e3 && bjDay(t) === bjDay(expected))) return null;
+  return { day: Math.max(bjDay(expected), bjDay(now)), source };
+}
+
 // ---- 回测 ----
 //
 // 假装站在过去的每一天 d，只用 d 之前的数据，预测“从 d 起 window 天内至少有一次重置”的概率，

@@ -2,7 +2,8 @@ import * as lib from './lib.js';
 
 const $ = (sel) => document.querySelector(sel);
 const HORIZON = 92; // 预测多少天
-const SHOW_P = 0.3; // 单日概率到这个数才在日历上标出来
+const SOON = 7; // “未来几天”的概率看多少天
+const NEXTRESET = 'https://nextreset.org/api/v1/events.json'; // Codex 官方预告，随时更新，允许跨站读取
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const KIND = { reset: '直接重置', voucher: '发了一次自己领的重置' };
@@ -10,7 +11,8 @@ const KIND = { reset: '直接重置', voucher: '发了一次自己领的重置' 
 const state = { data: null, today: lib.todayBJ(), month: null, selected: null };
 let providerOf = {};
 let eventsByDay = new Map(); // day → 记录（带 time）
-let fcByDay = new Map(); // day → [{ provider, p }]
+let forecasts = {}; // 哪家 → 从今天起每天的预测
+let planned = {}; // 哪家 → 官方预告 { day, source }
 
 // 别处（比如 callaum.com）放的是发布时的副本；数据每天自动更新在 GitHub 网站上，所以先去那里取最新的，取不到再用自带的。
 const LIVE = 'https://callaumyan-design.github.io/dsh/reset/resets.json';
@@ -44,15 +46,18 @@ function prepare(data) {
       if (!eventsByDay.has(e.day)) eventsByDay.set(e.day, []);
       eventsByDay.get(e.day).push(e);
     }
-    for (const f of lib.forecast(data, p.id, state.today, HORIZON)) {
-      if (!fcByDay.has(f.day)) fcByDay.set(f.day, []);
-      fcByDay.get(f.day).push({ provider: p.id, p: f.p });
-    }
+    forecasts[p.id] = lib.forecast(data, p.id, state.today, HORIZON);
   }
   for (const list of eventsByDay.values()) list.sort((a, b) => a.time - b.time);
   const [y, m] = lib.fromDay(state.today).split('-').map(Number);
   state.month = { y, m };
   state.selected = state.today;
+}
+
+async function loadPlanned() {
+  const landed = state.data.events.filter((e) => e.provider === 'codex').map(lib.eventTime);
+  const codex = lib.pendingAnnouncement(await fetchData(NEXTRESET, 10000), landed, Date.now());
+  if (codex) planned = { codex };
 }
 
 const fmtDay = (d) => {
@@ -62,12 +67,15 @@ const fmtDay = (d) => {
 
 /** 这天涂哪几家：发给所有人的重置（只发给少数人的不涂），每家一次。 */
 const paintedOn = (day) => [...new Set((eventsByDay.get(day) ?? []).filter((e) => !e.partial).map((e) => e.provider))];
-const likelyOn = (day) => (day >= state.today ? (fcByDay.get(day) ?? []).filter((f) => f.p >= SHOW_P) : []);
+const plannedOn = (day) => state.data.providers.filter((p) => planned[p.id]?.day === day);
+/** 从今天到 day（含）至少重置一次的概率，三家一行。 */
+const chances = (day) => state.data.providers
+  .map((p) => `${esc(p.name)} <b>${lib.pct(lib.chanceWithin(forecasts[p.id], day - state.today + 1, planned[p.id]?.day))}</b>`).join(' · ');
 
 function renderKeys() {
   $('#keys').innerHTML = state.data.providers
     .map((p) => `<span><i class="sw" style="--c:${p.color}"></i>${esc(p.name)}</span>`)
-    .join('') + `<span><i class="sw" style="--c:var(--rose)"></i>今天</span><span><i class="sw sw-likely"></i>可能重置（≥${Math.round(SHOW_P * 100)}%）</span>`;
+    .join('') + `<span><i class="sw" style="--c:var(--rose)"></i>今天</span><span><i class="sw sw-likely"></i>官方预告（约 ${lib.pct(lib.ANNOUNCED_P)} 当天兑现）</span>`;
 }
 
 /** 这个月一共几天有重置，按家数。 */
@@ -76,11 +84,9 @@ function renderTally(cells) {
   const counts = state.data.providers
     .map((p) => [p, days.filter((d) => paintedOn(d).includes(p.id)).length])
     .filter(([, n]) => n);
-  const likely = cells.filter((c) => c.inMonth && likelyOn(c.day).length).length;
   const parts = counts.map(([p, n]) => `${esc(p.name)} <b>${n}</b> 天`);
-  let text = parts.length ? `这个月重置过：${parts.join(' · ')}` : (days.length ? '这个月还没有重置' : '');
-  if (likely) text += `${text ? '　' : ''}可能重置的日子 <b>${likely}</b> 个`;
-  $('#tally').innerHTML = text;
+  const past = parts.length ? `这个月重置过：${parts.join(' · ')}` : (days.length ? '这个月还没有重置' : '');
+  $('#tally').innerHTML = `${past ? `<span>${past}</span>` : ''}<span>未来 ${SOON} 天会重置：${chances(state.today + SOON - 1)}</span>`;
 }
 
 function monthBounds() {
@@ -105,21 +111,18 @@ function renderCalendar(animate = false) {
   renderTally(grid);
   const cells = grid.map(({ day, inMonth }) => {
     const painted = paintedOn(day).map((id) => providerOf[id]);
-    const likely = likelyOn(day);
+    const plans = plannedOn(day);
     const cls = ['cal-day', inMonth ? '' : 'out', day === state.today ? 'today' : '', day === state.selected ? 'selected' : '', painted.length ? 'painted' : ''].filter(Boolean).join(' ');
     const label = [
       fmtDay(day),
       ...painted.map((p) => `${p.name} 重置`),
-      ...likely.map((f) => `${providerOf[f.provider].name} 可能重置，${lib.pct(f.p)}`),
+      ...plans.map((p) => `${p.name} 官方预告重置`),
     ].join('，');
     const fills = painted.length
       ? `<span class="fills" style="--split:${lib.diagonalSplit(painted.map((p) => p.color))}"></span>`
       : '';
-    const marks = likely.length
-      ? `<span class="likely">${likely.map((f) => {
-        const p = providerOf[f.provider];
-        return `<span class="mark" style="--c:${p.color}">${lib.pct(f.p)}</span>`;
-      }).join('')}</span>`
+    const marks = plans.length
+      ? `<span class="likely">${plans.map((p) => `<span class="mark" style="--c:${p.color}">${lib.pct(lib.ANNOUNCED_P)}</span>`).join('')}</span>`
       : '';
     return `<button type="button" role="gridcell" class="${cls}" data-day="${day}" aria-label="${esc(label)}" ${day === state.selected ? 'aria-selected="true"' : ''}>
       ${fills}<span class="num">${Number(lib.fromDay(day).slice(8))}</span>${marks}
@@ -148,9 +151,11 @@ function renderDetail() {
   } else if (day < state.today) {
     html += '<p>这天没有重置。</p>';
   }
-  if (day >= state.today && day < state.today + HORIZON) {
-    const fcs = fcByDay.get(day) ?? [];
-    html += `<p class="chance">预测这天重置的概率：${fcs.map((f) => `${esc(providerOf[f.provider].name)} <b>${lib.pct(f.p)}</b>`).join('　')}</p>`;
+  for (const p of plannedOn(day)) {
+    html += `<p class="chance"><b>${esc(p.name)}</b> 官方预告这天重置 · <a href="${esc(planned[p.id].source)}" rel="noopener" target="_blank">原帖</a></p>`;
+  }
+  if (day > state.today && day < state.today + HORIZON) {
+    html += `<p class="chance">今天到这天之间会重置：${chances(day)}</p>`;
   }
   $('#detail').innerHTML = html;
 }
@@ -211,6 +216,13 @@ async function main() {
   renderKeys();
   renderCalendar();
   bind();
+  try {
+    await loadPlanned();
+    if (planned.codex) renderCalendar();
+  } catch (err) {
+    console.warn('官方预告没读到：', err);
+    $('#updated').textContent += '。官方预告这次没读到';
+  }
 }
 
 main();

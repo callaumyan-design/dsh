@@ -110,6 +110,35 @@ test('summarize：7/14/30 天内至少一次的概率递增', () => {
   assert.equal(s.median, 6); // 第 7 天累计超过 50%
 });
 
+test('chanceWithin：累计概率，预告的那天按 80% 算', () => {
+  const fc = [0.1, 0.2, 0.3].map((p, i) => ({ day: 100 + i, p }));
+  assert.ok(Math.abs(lib.chanceWithin(fc, 2) - 0.28) < 1e-12);
+  assert.ok(Math.abs(lib.chanceWithin(fc, 2, 101) - 0.82) < 1e-12);
+  assert.ok(Math.abs(lib.chanceWithin(fc, 1, 101) - 0.1) < 1e-12); // 预告在范围外
+});
+
+test('pendingAnnouncement：推算哪天，兑现、过期、太笼统的不算', () => {
+  const T = Date.parse('2026-12-19T05:41:00Z');
+  const H = 3600e3;
+  const api = (over = {}, more = []) => ({
+    events: [{ targetWindowText: 'tomorrow by 4pm PST', expectedAt: '2026-12-20T00:00:00Z', evidence: [{ role: 'announcement', publishedAt: new Date(T).toISOString(), sourceUrl: 'https://x.com/a/status/1' }, ...more], ...over }],
+  });
+  const day = (a, landed, now) => { const r = lib.pendingAnnouncement(a, landed, now); return r && lib.fromDay(r.day); };
+  assert.equal(day(api(), [T], T + H), '2026-12-20'); // 同一条帖子也确认了上一次，预告仍有效
+  assert.equal(day(api(), [], T - H), null); // 还没发
+  assert.equal(day(api(), [T + 16 * H], T + 17 * H), null); // 已兑现
+  assert.equal(day(api({}, [{ role: 'confirmation', publishedAt: new Date(T + 16 * H).toISOString() }]), [], T + 17 * H), null);
+  assert.equal(day(api(), [], T + 40 * H), null); // 过期
+  assert.equal(day(api({ expectedAt: undefined, targetWindowText: 'today' }), [], T + H), '2026-12-19');
+  assert.equal(day(api({ expectedAt: undefined }), [], T + H), '2026-12-20');
+  assert.equal(day(api({ expectedAt: undefined, targetWindowText: 'Over the next 28 days' }), [], T + H), null);
+  assert.equal(day(api(), [], T + 27 * H), '2026-12-20'); // 稍晚也还算
+  const today = api({ expectedAt: undefined, targetWindowText: 'today' });
+  assert.equal(day(today, [T], T + H), null); // 收录的就是这条预告帖，已经涂色
+  assert.equal(day(today, [T], T + 12 * H), null); // 过了零点也不再冒出来
+  assert.equal(lib.pendingAnnouncement({ events: [] }, [], T), null);
+});
+
 test('backtest：Codex 和 Antigravity 比平均频率准，整体不明显偏高或偏低', () => {
   const until = lib.toDay('2026-12-10');
   for (const id of ['codex', 'antigravity']) {
