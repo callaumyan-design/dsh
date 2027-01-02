@@ -1,5 +1,6 @@
 {
- "updated": "2026-12-10",
+ "updated": "2027-01-02",
+ "checked": "2027-01-02",
  "providers": [
   {
    "id": "codex",
@@ -966,6 +967,103 @@
    "scope": "所有人的 Gemini 每周额度",
    "reason": "额度面板上线、Antigravity 2.0",
    "source": "https://x.com/_anshulr/status/2065159034869830019",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "没有特别说明，按所有人算",
+   "reason": "GPT-6.3 Astra 上线，也是 OpenAI 11 周岁",
+   "source": "https://x.com/thsottiaux/status/2131602423676641488",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "没有特别说明，按所有人算",
+   "reason": "庆祝 GPT-6.3 Astra 和节日",
+   "source": "https://x.com/thsottiaux/status/2134413765903069224",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "claude",
+   "kind": "voucher",
+   "scope": "12 月 21 日前开通的 Pro、Max、Ultra、Team",
+   "reason": "年底节日活动，自己在设置里点",
+   "source": "https://x.com/ClaudeDevs/status/2135099285721289000",
+   "confidence": "confirmed",
+   "until": "2026-12-25T07:59:00Z"
+  },
+  {
+   "provider": "antigravity",
+   "kind": "reset",
+   "scope": "所有人的 Gemini 额度",
+   "reason": "圣诞节，每周刷新时间不变",
+   "source": "https://x.com/_mohansolo/status/2136233307503525904",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "没有特别说明，按所有人算",
+   "reason": "圣诞节（假期第一次）",
+   "source": "https://x.com/thsottiaux/status/2136595292728484104",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "没有特别说明，按所有人算",
+   "reason": "假期第二次，Plus 稍晚才到",
+   "source": "https://x.com/thsottiaux/status/2136995950824673692",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "没有特别说明，按所有人算",
+   "reason": "假期第三次",
+   "source": "https://x.com/thsottiaux/status/2137338978378641753",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "antigravity",
+   "kind": "reset",
+   "scope": "所有人的 Gemini 额度",
+   "reason": "年底再送一次，每周刷新时间不变",
+   "source": "https://x.com/_mohansolo/status/2137657618319728735",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "没有特别说明，按所有人算",
+   "reason": "假期第四次",
+   "source": "https://x.com/thsottiaux/status/2137685978311720999",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "没有特别说明，按所有人算",
+   "reason": "假期第五次",
+   "source": "https://x.com/thsottiaux/status/2138086935554113935",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "codex",
+   "kind": "reset",
+   "scope": "没有特别说明，按所有人算",
+   "reason": "新年",
+   "source": "https://x.com/thsottiaux/status/2138805081932001443",
+   "confidence": "confirmed"
+  },
+  {
+   "provider": "antigravity",
+   "kind": "reset",
+   "scope": "所有人的 Gemini 额度",
+   "reason": "新年",
+   "source": "https://x.com/_mohansolo/status/2139131737057951781",
    "confidence": "confirmed"
   }
  ]
