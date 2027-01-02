@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="description" content="极简中英互译网页应用">
+
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="翻译">
+
+  <title>翻译</title>
+
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" sizes="180x180" href="data:image/png;base64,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">
+  <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
+  <link rel="stylesheet" href="/styles.css">
+
+  <script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" crossorigin="anonymous"></script>
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <main class="app" id="app">
+    <section class="pane pane-input" aria-label="原文输入">
+      <textarea
+        id="source-input"
+        class="source-input"
+        placeholder="输入中文或英文…"
+        autocomplete="off"
+        autocorrect="on"
+        autocapitalize="sentences"
+        spellcheck="false"
+        enterkeyhint="done"
+        aria-label="输入原文"
+      ></textarea>
+
+      <div class="input-toolbar">
+        <div id="ocr-status" class="ocr-status" role="status" aria-live="polite" hidden>
+          <span id="ocr-status-text" class="ocr-status-text"></span>
+          <span class="ocr-progress-track" aria-hidden="true">
+            <span id="ocr-progress-fill" class="ocr-progress-fill"></span>
+          </span>
+        </div>
+
+        <div class="input-actions">
+          <input
+            id="camera-input"
+            class="visually-hidden"
+            type="file"
+            accept="image/*"
+            tabindex="-1"
+          >
+          <label
+            id="camera-btn"
+            class="icon-btn"
+            for="camera-input"
+            role="button"
+            tabindex="0"
+            aria-label="拍照或选图识别文字"
+            title="拍照翻译"
+          >
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.38a1.5 1.5 0 0 0 1.25-.67l.74-1.11A1.5 1.5 0 0 1 11.12 3.5h1.76a1.5 1.5 0 0 1 1.25.72l.74 1.11A1.5 1.5 0 0 0 16.12 6h1.38A2.5 2.5 0 0 1 20 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-9Z"/>
+              <circle cx="12" cy="12.75" r="3.5"/>
+            </svg>
+          </label>
+
+          <button
+            id="clear-btn"
+            class="icon-btn"
+            type="button"
+            aria-label="清空"
+            title="清空"
+            disabled
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+              <path d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <div class="divider" role="separator" aria-hidden="true"></div>
+
+    <section class="pane pane-output" aria-label="译文">
+      <div id="output-scroll" class="output-scroll">
+        <div
+          id="translation-output"
+          class="translation-output"
+          aria-live="polite"
+          aria-label="译文，点击复制"
+        ></div>
+
+        <div id="output-error" class="output-error" role="alert" hidden>
+          <p id="error-message" class="error-message"></p>
+          <button id="retry-btn" class="retry-btn" type="button">重试</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden>已复制</div>
+
+  <div id="auth-overlay" class="auth-overlay" role="dialog" aria-modal="true" aria-labelledby="auth-title" hidden>
+    <form id="auth-form" class="auth-form" novalidate>
+      <label id="auth-title" class="auth-title" for="access-code-input">访问口令</label>
+      <input
+        id="access-code-input"
+        class="auth-input"
+        type="password"
+        autocomplete="current-password"
+        placeholder="输入口令"
+        enterkeyhint="go"
+        required
+      >
+      <p id="auth-error" class="auth-error" role="alert" hidden></p>
+      <button id="auth-submit-btn" class="auth-submit-btn" type="submit">进入</button>
+    </form>
+  </div>
+</body>
+</html>

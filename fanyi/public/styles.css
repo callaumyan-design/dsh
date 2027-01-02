@@ -1,0 +1,575 @@
+:root {
+  /* 外屏（上下排列）与内屏（左右分栏）切换断点：修改此变量即可生效 */
+  --layout-breakpoint: 560px;
+
+  color-scheme: light dark;
+
+  --bg: #ffffff;
+  --text: #111111;
+  --text-secondary: #8e8e93;
+  --border: rgba(0, 0, 0, 0.12);
+  --btn-fg: #3a3a3c;
+  --btn-active-bg: rgba(0, 0, 0, 0.06);
+  --error: #d70015;
+  --toast-bg: rgba(28, 28, 30, 0.88);
+  --toast-fg: #ffffff;
+  --field-bg: rgba(0, 0, 0, 0.05);
+  --action-bg: #111111;
+  --action-fg: #ffffff;
+  --progress-track: rgba(0, 0, 0, 0.12);
+  --progress-fill: #111111;
+
+  /* 默认 100% 由浏览器原生跟随折叠/旋转；仅软键盘弹出时由 visualViewport 覆写 */
+  --vvh: 100%;
+  --vv-top: 0px;
+  --vv-left: 0px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000000;
+    --text: #f5f5f7;
+    --text-secondary: #8e8e93;
+    --border: rgba(255, 255, 255, 0.16);
+    --btn-fg: #aeaeb2;
+    --btn-active-bg: rgba(255, 255, 255, 0.12);
+    --error: #ff453a;
+    --toast-bg: rgba(242, 242, 247, 0.92);
+    --toast-fg: #1c1c1e;
+    --field-bg: rgba(255, 255, 255, 0.1);
+    --action-bg: #f5f5f7;
+    --action-fg: #000000;
+    --progress-track: rgba(255, 255, 255, 0.16);
+    --progress-fill: #f5f5f7;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
+  -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+  touch-action: manipulation;
+}
+
+/* 主容器：锁定在 visualViewport 可见区域内；外层零 padding，保证分隔线始终严格位于屏幕正中 50% */
+.app {
+  position: fixed;
+  top: var(--vv-top);
+  left: var(--vv-left);
+  width: 100%;
+  height: var(--vvh);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) 1px minmax(0, 1fr);
+  overflow: hidden;
+  background-color: var(--bg);
+}
+
+.pane {
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* 竖排（外屏上下排列）：仅在各自贴近屏幕外缘的边上避让安全区，避免不对称 safe-area 把中线拽偏 */
+.pane-input {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: 0px;
+  padding-left: env(safe-area-inset-left, 0px);
+}
+
+.pane-output {
+  padding-top: 0px;
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+}
+
+/* 键盘弹出时底部紧贴键盘，避免额外空出 Home Indicator 高度 */
+html.keyboard-open .pane-output,
+html.keyboard-open .pane-input {
+  padding-bottom: 0px;
+}
+
+.divider {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 1px;
+  background-color: var(--border);
+}
+
+/* 外屏（< 560px）：上下排列；内屏（>= 560px）：左右各占一半，分隔线严格居中对齐折痕 */
+/* 默认 CSS 媒体查询保证首帧无闪烁；若修改上方 --layout-breakpoint，app.js 会自动通过 data-layout 同步 */
+@media (min-width: 560px) {
+  html:not([data-layout="stack"]) .app {
+    grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  html:not([data-layout="stack"]) .pane-input {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-right: 0px;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+  }
+
+  html:not([data-layout="stack"]) .pane-output {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-left: 0px;
+  }
+
+  html:not([data-layout="stack"]).keyboard-open .pane-input,
+  html:not([data-layout="stack"]).keyboard-open .pane-output {
+    padding-bottom: 0px;
+  }
+}
+
+html[data-layout="split"] .app {
+  grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+html[data-layout="split"] .pane-input {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-right: 0px;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+}
+
+html[data-layout="split"] .pane-output {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: 0px;
+}
+
+html[data-layout="split"].keyboard-open .pane-input,
+html[data-layout="split"].keyboard-open .pane-output {
+  padding-bottom: 0px;
+}
+
+/* 渐进增强：当 Safari 启用折叠屏 Viewport Segments API 时，直接按硬件双屏折痕对齐 */
+@media (horizontal-viewport-segments: 2) {
+  html:not([data-layout="stack"]) .app,
+  html[data-layout="split"] .app {
+    grid-template-columns:
+      env(viewport-segment-width 0 0)
+      max(1px, calc(env(viewport-segment-left 1 0) - env(viewport-segment-right 0 0)))
+      env(viewport-segment-width 1 0);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  html:not([data-layout="stack"]) .divider,
+  html[data-layout="split"] .divider {
+    background-color: transparent;
+  }
+
+  html:not([data-layout="stack"]) .divider::after,
+  html[data-layout="split"] .divider::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 1px;
+    transform: translateX(-0.5px);
+    background-color: var(--border);
+  }
+}
+
+/* 输入区 */
+.source-input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 16px 20px 8px;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1.6;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.source-input::placeholder {
+  color: var(--text-secondary);
+  opacity: 1;
+}
+
+.input-toolbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 2px 10px 6px 20px;
+  min-height: 52px;
+}
+
+.ocr-status {
+  margin-right: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  max-width: calc(100% - 104px);
+}
+
+.ocr-status[hidden] {
+  display: none;
+}
+
+.ocr-status-text {
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ocr-progress-track {
+  display: block;
+  width: 120px;
+  max-width: 100%;
+  height: 2px;
+  background-color: var(--progress-track);
+  overflow: hidden;
+}
+
+.ocr-progress-fill {
+  display: block;
+  width: 0%;
+  height: 100%;
+  background-color: var(--progress-fill);
+  transition: width 120ms linear;
+}
+
+.input-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--btn-fg);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.icon-btn:active:not(:disabled):not(.is-disabled) {
+  background-color: var(--btn-active-bg);
+}
+
+.icon-btn:disabled,
+.icon-btn.is-disabled {
+  opacity: 0.28;
+  cursor: default;
+  pointer-events: none;
+}
+
+.icon-btn:focus-visible,
+.retry-btn:focus-visible,
+.auth-submit-btn:focus-visible,
+.auth-input:focus-visible {
+  outline: 2px solid var(--text-secondary);
+  outline-offset: -2px;
+}
+
+.visually-hidden {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* 译文区 */
+.output-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  padding: 16px 20px 20px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
+}
+
+.translation-output {
+  min-height: 100%;
+  margin: 0;
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.translation-output[data-has-text="true"] {
+  cursor: pointer;
+}
+
+.translation-output[data-has-text="true"]:active {
+  opacity: 0.65;
+}
+
+.translation-output[data-loading="true"]:empty::before {
+  content: "…";
+  color: var(--text-secondary);
+}
+
+.output-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.output-error[hidden] {
+  display: none;
+}
+
+.error-message {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--error);
+}
+
+.retry-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 88px;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.retry-btn:active {
+  background-color: var(--btn-active-bg);
+}
+
+/* 宽屏（展开内屏）稍增留白，提升阅读舒适度 */
+@media (min-width: 560px) {
+  html:not([data-layout="stack"]) .source-input {
+    padding: 20px 24px 8px;
+  }
+
+  html:not([data-layout="stack"]) .input-toolbar {
+    padding: 2px 14px 10px 24px;
+  }
+
+  html:not([data-layout="stack"]) .output-scroll {
+    padding: 20px 24px 24px;
+  }
+
+  html:not([data-layout="stack"]) .toast {
+    left: calc(75% - env(safe-area-inset-right, 0px) / 2);
+  }
+}
+
+html[data-layout="split"] .source-input {
+  padding: 20px 24px 8px;
+}
+
+html[data-layout="split"] .input-toolbar {
+  padding: 2px 14px 10px 24px;
+}
+
+html[data-layout="split"] .output-scroll {
+  padding: 20px 24px 24px;
+}
+
+html[data-layout="split"] .toast {
+  left: calc(75% - env(safe-area-inset-right, 0px) / 2);
+}
+
+/* 轻提示 */
+.toast {
+  position: fixed;
+  left: 50%;
+  top: calc(var(--vv-top) + var(--vvh) - max(env(safe-area-inset-bottom, 0px), 16px) - 24px);
+  transform: translate(-50%, -100%);
+  padding: 8px 16px;
+  border-radius: 999px;
+  background-color: var(--toast-bg);
+  color: var(--toast-fg);
+  font-size: 14px;
+  line-height: 1.4;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  z-index: 20;
+}
+
+html.keyboard-open .toast {
+  top: calc(var(--vv-top) + var(--vvh) - 20px);
+}
+
+.toast[hidden] {
+  display: none;
+}
+
+/* 访问口令遮罩 */
+.auth-overlay {
+  position: fixed;
+  top: var(--vv-top);
+  left: var(--vv-left);
+  width: 100%;
+  height: var(--vvh);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding:
+    calc(env(safe-area-inset-top, 0px) + 20px)
+    calc(env(safe-area-inset-right, 0px) + 24px)
+    calc(env(safe-area-inset-bottom, 0px) + 20px)
+    calc(env(safe-area-inset-left, 0px) + 24px);
+  background-color: var(--bg);
+  z-index: 30;
+}
+
+html.keyboard-open .auth-overlay {
+  padding-bottom: 20px;
+}
+
+.auth-overlay[hidden] {
+  display: none;
+}
+
+.auth-form {
+  width: 100%;
+  max-width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.auth-title {
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.auth-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background-color: var(--field-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 17px;
+  line-height: 1.4;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.auth-input::placeholder {
+  color: var(--text-secondary);
+  opacity: 1;
+}
+
+.auth-error {
+  margin: -4px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--error);
+}
+
+.auth-error[hidden] {
+  display: none;
+}
+
+.auth-submit-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background-color: var(--action-bg);
+  color: var(--action-fg);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.auth-submit-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

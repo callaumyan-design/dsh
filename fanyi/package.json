@@ -1,0 +1,14 @@
+{
+  "name": "fanyi",
+  "private": true,
+  "version": "1.0.0",
+  "description": "翻译：极简中英互译网页",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "deploy": "npx wrangler pages deploy public --project-name fanyi --branch main"
+  }
+}

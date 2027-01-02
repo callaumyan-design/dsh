@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" fill="#111111" />
+  <text
+    x="254"
+    y="236"
+    fill="#ffffff"
+    font-family="'PingFang SC', 'Noto Sans CJK SC', 'Hiragino Sans GB', -apple-system, sans-serif"
+    font-size="276"
+    font-weight="500"
+    text-anchor="middle"
+    dominant-baseline="central"
+  >译</text>
+</svg>
