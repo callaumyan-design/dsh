@@ -36,15 +36,18 @@
 
 ## 自动更新
 
-`.github/workflows/reset-update.yml` 每天北京时间 09:23 和 21:23 跑一次 `scripts/update.mjs`：
+`.github/workflows/reset-update.yml` 每天北京时间 09:23 和 21:23 跑一次 `scripts/update.mjs`，不用 AI，也不需要密钥：
 
-1. 抓下面「数据来源」里那几个追踪站的页面，挑出最近 21 天里还没收录、也没判断过的 X 帖子；
-2. 把帖子附近的文字、前后三天已有的记录交给 Claude 判断：是不是一次新的重置、哪一家、发给谁、为什么；
-3. 是的话追加到 `site/resets.json`，两家以上追踪站都有的记 `confirmed`，否则记 `reported`；
-4. 判断过的帖子（不管结果）都记进 `data/seen.json`，以后不再问。觉得判断错了：在 `resets.json` 里删掉那条（或手动补上），想让 AI 重判就把编号从 `seen.json` 删掉；
-5. 新数据先过 `lib.validate` 和 `npm test`，不通过就整个放弃，不会写坏；有新记录才提交到 main 并触发 `reset.yml` 重新发布。
+1. 抓 [costgoat.com](https://costgoat.com/resets/codex) 和 [whenaireset.com](https://whenaireset.com/openai) 上三家的页面。这两个站给每条记录都标好了类别（重置 / 补发 / 规则调整）、时间和原帖；
+2. 往前看 90 天，同一家 12 小时内的算同一次，日历里没有的就追加到 `site/resets.json`：两个站都有的记 `confirmed`，只有一个站有的记 `reported`。只有 whenaireset 标的 BANKED 不收（历史上三次都是补充说明或只给候补名单）；
+3. 把 `checked` 改成今天，页面底部显示“最后检查”。超过 3 天没更新，页面会直接提示；
+4. 新数据先过 `lib.validate` 和 `npm test`，不通过就整个放弃；有变化才提交到 main 并触发 `reset.yml` 重新发布。
 
-需要仓库 Secrets 里的 `ANTHROPIC_API_KEY`（和热榜周刊共用）。在 Actions 页面可以手动运行，能填往前看多少天。本地试跑：`node scripts/update.mjs --dry-run` 只列出候选，不调 AI、不改文件。
+某一家在两个站上都读不到（关站、改版），这次运行会失败变红，不会当成“没有新的重置”。
+
+自动收录的说明文字比较笼统（“节日”“见原帖”），可以直接改 `resets.json`。收错了：从 `resets.json` 删掉，再把原帖链接写进 `scripts/ignore.json`（`{"链接": "为什么不收"}`），不然下次又会收进来。
+
+本地试跑：`node scripts/update.mjs --dry-run` 只列出会新收哪些，不改文件。
 
 页面放在别处（比如 callaum.com 的副本）时，会先去 `https://callaumyan-design.github.io/dsh/reset/resets.json` 取最新数据，取不到才用自带的那份，所以副本不用跟着重新发布。
 
@@ -92,8 +95,8 @@
 - `site/app.js`：读数据、画日历
 - `site/lib.js`：时间换算、预测模型、回测（纯函数，有测试）
 - `site/resets.json`：数据
-- `scripts/update.mjs`、`scripts/sources.mjs`：自动更新（抓追踪站、问 Claude、写数据）
-- `data/seen.json`：自动更新判断过的帖子
+- `scripts/update.mjs`、`scripts/sources.mjs`：自动更新（抓追踪站、写数据）
+- `scripts/ignore.json`：自动更新不要收的原帖
 - `test/`：`npm test` 运行
 
 本地预览：`npm run preview`，然后打开 <http://localhost:8080/>（页面用了 ES 模块，直接双击打不开）。

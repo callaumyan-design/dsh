@@ -1,52 +1,72 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pageText, snippet, findCandidates, statusId, SOURCES } from '../scripts/sources.mjs';
+import fs from 'node:fs';
+import { PAGES, parseCostgoat, parseWhenaireset, findNew } from '../scripts/sources.mjs';
+import * as lib from '../site/lib.js';
 
-const NOW = Date.parse('2026-12-10T12:00:00Z');
-const OLD = '1992370994028388670'; // 2025-11-22，太早
-const A = '2129336314948681895'; // 2026-12-05 22:05 UTC
-const B = '2128395632465576043'; // 2026-12-03 07:47 UTC
+const H = 3600e3;
+const NOW = Date.parse('2026-12-30T00:00:00Z');
+const X = 'https://x.com/a/status/';
+const rec = (site, type, iso, over = {}) => ({ provider: 'codex', site, type, time: Date.parse(iso), source: `${X}2136995950824673692`, plans: [], summary: '', ...over });
+const find = (records, existing = [], ignore = new Set()) => findNew(records, existing, ignore, NOW - 90 * 24 * H, NOW);
 
-const page1 = `<html><style>.x{}</style><body>
-  <div>Dec 5 — Gemini quota reset for everyone, 5M weekly users
-    <a href="https://x.com/_mohansolo/status/${A}?s=20">post</a></div>
-  <div>Old one <a href="https://twitter.com/thsottiaux/status/${OLD}">post</a></div>
-  <script>{"text":"Codex reset done \\u2014 enjoy","url":"https://x.com/thsottiaux/status/${B}"}</script>
-</body></html>`;
-const page2 = `<p>it&#x27;s &#39;on&#39; &bogus; &#xZZ; Antigravity &amp; Gemini: reset <a href='https://x.com/_mohansolo/status/${A}'>link</a></p>`;
-
-test('statusId：从链接取帖子编号', () => {
-  assert.equal(statusId(`https://x.com/a/status/${A}`), A);
-  assert.equal(statusId('https://example.com/'), null);
+test('parseCostgoat：读页面里的 JSON，同一条只算一次', () => {
+  const item = '{"id":"c-1","brand":"claude","date":"2026-12-21T19:45:00Z","type":"banked","plans":["Pro","Max"],"summary":"Holiday","source":"https://x.com/a/status/2135099285721289000","sourceLabel":"@a","expires":"2026-12-25T07:59:00Z"}';
+  const limit = '{"id":"c-2","brand":"claude","date":"2026-12-21T19:52:00Z","type":"limit-change","plans":[],"summary":"2x","source":"https://x.com/a/status/1","expires":null}';
+  const got = parseCostgoat(`<script>[${item},${limit}]</script><script>${item}</script>`);
+  assert.deepEqual(got.map((r) => r.type), ['voucher', 'other']);
+  assert.equal(got[0].until, '2026-12-25T07:59:00Z');
+  assert.deepEqual(got[0].plans, ['Pro', 'Max']);
 });
 
-test('pageText 和 snippet：链接换成标记，取附近文字', () => {
-  const text = pageText(page1);
-  assert.ok(!text.includes('<'));
-  assert.ok(text.includes(`⟦${A}⟧`));
-  const s = snippet(text, A);
-  assert.match(s, /Gemini quota reset for everyone/);
-  assert.match(s, /【这条帖子】/);
-  assert.match(snippet(pageText(page1), B), /Codex reset done — enjoy/);
-  assert.match(snippet(pageText(page2), A), /it's 'on' &bogus; &#xZZ; Antigravity & Gemini/);
-  assert.equal(snippet(text, '123456789012345'), null);
+test('parseWhenaireset：读标签、时间和原帖，不会拿到正文里引用的别的帖子', () => {
+  const html = `<article class="a"><span class="t">REGULAR</span><span data-absolute="2026-12-27T01:21:52.000Z">x</span>
+    <p class="m">Done. Earlier: <a href="https://x.com/a/status/111111111111111111">p</a></p>
+    <a href="https://x.com/a/status/2136995950824673692" target="_blank" data-track-kind="event">s</a></article>
+    <article><span>POLICY</span><span data-absolute="2026-12-28T00:00:00Z"></span></article><article>没有时间</article>`;
+  const got = parseWhenaireset(html);
+  assert.deepEqual(got.map((r) => r.type), ['reset', 'other']);
+  assert.equal(got[0].source, `${X}2136995950824673692`);
+  assert.equal(got[0].time, Date.parse('2026-12-27T01:21:52Z'));
 });
 
-test('findCandidates：合并多个来源，跳过已知的、太早的', () => {
-  const pages = [{ name: 'one', html: page1 }, { name: 'two', html: page2 }];
-  const got = findCandidates(pages, new Set(), NOW, 21);
-  assert.deepEqual(got.map((c) => c.id), [B, A]); // 按时间排序，OLD 太早
-  const a = got.find((c) => c.id === A);
-  assert.deepEqual(a.sources, ['one', 'two']);
-  assert.equal(a.handle, '_mohansolo');
-  assert.equal(a.url, `https://x.com/_mohansolo/status/${A}`);
-  assert.equal(a.snippets.length, 2);
-  assert.deepEqual(findCandidates(pages, new Set([A, B]), NOW, 21), []);
-  assert.deepEqual(findCandidates(pages, new Set(), Date.parse('2026-12-04T00:00:00Z'), 21).map((c) => c.id), [B]); // A 在“未来”
+test('findNew：两家都有 → confirmed，只记一条，用“已完成”那条', () => {
+  const got = find([
+    rec('costgoat', 'reset', '2026-12-25T19:39:00Z', { source: `${X}2136547424890200433`, summary: 'Christmas global reset' }),
+    rec('whenaireset', 'reset', '2026-12-25T22:49:00Z', { source: `${X}2136595292728484104` }),
+  ]);
+  assert.equal(got.length, 1);
+  assert.equal(got[0].source, `${X}2136595292728484104`);
+  assert.equal(got[0].confidence, 'confirmed');
+  assert.equal(got[0].reason, '圣诞节');
 });
 
-test('SOURCES：都是 https 链接，名字不重复', () => {
-  assert.ok(SOURCES.length >= 5);
-  assert.equal(new Set(SOURCES.map((s) => s.name)).size, SOURCES.length);
-  for (const s of SOURCES) assert.match(s.url, /^https:\/\//);
+test('findNew：连着两天各算一次；已收录、忽略、未来、规则调整的跳过', () => {
+  const a = rec('costgoat', 'reset', '2026-12-28T00:04:00Z', { source: `${X}1` });
+  const b = rec('costgoat', 'reset', '2026-12-28T23:03:00Z', { source: `${X}2` });
+  assert.equal(find([a, b]).length, 2);
+  assert.equal(find([a, b], [{ provider: 'codex', time: a.time + 5 * H }]).length, 1);
+  assert.equal(find([a, b], [{ provider: 'claude', time: a.time }]).length, 2);
+  assert.equal(find([a], [], new Set([a.source])).length, 0);
+  assert.equal(find([rec('costgoat', 'reset', '2026-12-31T00:00:00Z'), rec('costgoat', 'other', '2026-12-20T00:00:00Z')]).length, 0);
+});
+
+test('findNew：只有 whenaireset 有时，收直接重置、不收 BANKED', () => {
+  assert.equal(find([rec('whenaireset', 'reset', '2026-12-20T00:00:00Z')])[0].confidence, 'reported');
+  assert.equal(find([rec('whenaireset', 'voucher', '2026-12-20T00:00:00Z')]).length, 0);
+});
+
+test('findNew：只给部分套餐、有截止时间、原帖不在 X 上，结果都能通过检查', () => {
+  const got = find([
+    rec('costgoat', 'voucher', '2026-12-20T00:00:00Z', { plans: ['Business'], until: '2026-12-25T00:00:00Z', source: 'https://example.com/a' }),
+  ]);
+  assert.equal(got[0].partial, true);
+  assert.equal(got[0].at, '2026-12-20T00:00:00.000Z');
+  const data = JSON.parse(fs.readFileSync(new URL('../site/resets.json', import.meta.url), 'utf8'));
+  assert.deepEqual(lib.validate({ ...data, events: got }), []);
+});
+
+test('每家都有两个追踪站', () => {
+  const data = JSON.parse(fs.readFileSync(new URL('../site/resets.json', import.meta.url), 'utf8'));
+  for (const p of data.providers) assert.equal(PAGES.filter((x) => x.provider === p.id).length, 2);
 });

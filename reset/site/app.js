@@ -21,7 +21,8 @@ async function fetchData(url, timeout) {
   return res.json();
 }
 
-const newer = (a, b) => (a.events.length !== b.events.length ? a.events.length > b.events.length : a.updated > b.updated);
+const freshness = (d) => d.checked ?? d.updated;
+const newer = (a, b) => freshness(a) > freshness(b);
 
 async function load() {
   const remote = new URL(LIVE).origin === location.origin
@@ -204,7 +205,9 @@ async function main() {
     $('#cal').innerHTML = `<p class="error">数据加载失败：${esc(err.message)}</p>`;
     return;
   }
-  $('#updated').textContent = `，数据更新到 ${state.data.updated}`;
+  const checked = freshness(state.data);
+  const stale = state.today - lib.toDay(checked);
+  $('#updated').textContent = `。最后检查：${checked}${stale >= 3 ? `（已经 ${stale} 天没更新，可能漏了最近的重置）` : ''}`;
   renderKeys();
   renderCalendar();
   bind();

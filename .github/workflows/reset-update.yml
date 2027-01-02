@@ -1,17 +1,13 @@
 name: AI 额度重置日历（自动更新）
 
-# 每天北京时间 09:23 和 21:23 去几个追踪站看有没有新的重置，用 Claude 判断后写进 reset/site/resets.json，
-# 有新记录就提交到 main 并发布网站。判断过的帖子记在 reset/data/seen.json，不会重复问。
-# 密钥用仓库 Secrets 里的 ANTHROPIC_API_KEY（和热榜周刊共用）。也可以在 Actions 页面手动运行。
-# callaum.com 上的日历直接读 GitHub 网站上的 resets.json，所以这里发布了它也跟着更新，不用重新发布起始页。
+# 每天北京时间 09:23 和 21:23 去两个追踪站看有没有新的重置，写进 reset/site/resets.json，
+# 提交到 main 并发布网站。不用 AI，也不需要任何密钥。也可以在 Actions 页面手动运行。
+# 没有新重置时，每天也会提交一次“最后检查”的日期，这样在页面上就能看出它还在跑。
+# callaum.com 上的日历直接读 GitHub 网站上的 resets.json，所以也跟着更新，不用重新发布起始页。
 on:
   schedule:
     - cron: '23 1,13 * * *'
   workflow_dispatch:
-    inputs:
-      lookback:
-        description: '往前看多少天的帖子'
-        default: '21'
 
 permissions:
   contents: write
@@ -24,7 +20,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: reset
@@ -35,45 +31,40 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: reset/package-lock.json
-      - run: npm ci --no-audit --no-fund
 
-      - name: 查找并判断新的重置
+      - name: 查找新的重置
         id: update
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          LOOKBACK: ${{ inputs.lookback || '21' }}
-        run: node scripts/update.mjs --lookback "$LOOKBACK"
+        run: node scripts/update.mjs
 
       - name: 检查数据
         run: npm test
 
       - name: 提交
         id: commit
+        env:
+          ADDED: ${{ steps.update.outputs.added }}
         run: |
-          git add site/resets.json data/seen.json
-          if git diff --cached --quiet; then
-            echo "没有变化"
-            echo "changed=false" >> "$GITHUB_OUTPUT"
+          if git diff --quiet -- site/resets.json; then
+            echo "今天已经检查过，没有新的重置"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          if [ "${{ steps.update.outputs.added || 0 }}" -gt 0 ]; then
-            git commit -q -m "AI 额度重置日历：新收录 ${{ steps.update.outputs.added }} 次重置"
-          else
-            git commit -q -m "AI 额度重置日历：记下判断过的帖子"
-          fi
+          if [ "$ADDED" -gt 0 ]; then msg="新收录 $ADDED 次重置"; else msg="每日检查，没有新的重置"; fi
+          git commit -q -m "AI 额度重置日历：$msg" -- site/resets.json
           for i in 1 2 3; do
-            git push && break
+            if git push; then
+              echo "pushed=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
             git pull -q --rebase origin main
           done
-          echo "changed=${{ steps.update.outputs.added > 0 }}" >> "$GITHUB_OUTPUT"
+          echo "::error::推送失败"
+          exit 1
 
-      # 用 GITHUB_TOKEN 推送的提交不会触发其他工作流，所以有新记录时这里显式触发发布。
+      # 用 GITHUB_TOKEN 推送的提交不会触发其他工作流，所以这里显式触发发布。
       - name: 发布网站
-        if: steps.commit.outputs.changed == 'true'
+        if: steps.commit.outputs.pushed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run reset.yml --ref main

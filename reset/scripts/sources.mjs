@@ -1,81 +1,105 @@
-// 自动更新用：去几个第三方追踪站抓页面，挑出还没收录的 X 帖子，附上帖子附近的文字，交给 AI 判断。
-// 这里只有纯函数和来源列表，不发请求，能直接测试（test/sources.test.js）。
-import { snowflakeTime } from '../site/lib.js';
+// 自动更新用：从两个追踪站的页面里读出它们已经分好类的记录，挑出日历里还没有的。
+// 这里只有纯函数和网址，不发请求，能直接测试（test/sources.test.js）。
 
-/** 追踪站。改版或关站了就从这里删掉；一个都抓不到时更新会失败，不会写坏数据。 */
-export const SOURCES = [
-  { name: 'codexresets.net', url: 'https://codexresets.net/' },
-  { name: 'opentherank Codex', url: 'https://opentherank.com/codex-reset/' },
-  { name: 'opentherank Antigravity', url: 'https://opentherank.com/antigravity-reset/' },
-  { name: 'nextreset Codex', url: 'https://nextreset.org/en/codex-reset-history/' },
-  { name: 'nextreset Antigravity', url: 'https://nextreset.org/antigravity-reset-history/' },
-  { name: 'claude-resets.com', url: 'https://claude-resets.com/?lang=en' },
-  { name: 'costgoat Claude', url: 'https://costgoat.com/resets/claude' },
-  { name: 'costgoat Codex', url: 'https://costgoat.com/resets/codex' },
-  { name: 'costgoat Gemini', url: 'https://costgoat.com/resets/gemini' },
-  { name: 'gemini-resets.com', url: 'https://gemini-resets.com/limits/antigravity' },
-  { name: 'whenaireset Anthropic', url: 'https://whenaireset.com/anthropic' },
-  { name: 'whenaireset OpenAI', url: 'https://whenaireset.com/openai' },
-  { name: 'whenaireset Google', url: 'https://whenaireset.com/google' },
+/** 每家在两个追踪站上的页面。 */
+export const PAGES = [
+  { provider: 'codex', site: 'costgoat', url: 'https://costgoat.com/resets/codex' },
+  { provider: 'claude', site: 'costgoat', url: 'https://costgoat.com/resets/claude' },
+  { provider: 'antigravity', site: 'costgoat', url: 'https://costgoat.com/resets/gemini' },
+  { provider: 'codex', site: 'whenaireset', url: 'https://whenaireset.com/openai' },
+  { provider: 'claude', site: 'whenaireset', url: 'https://whenaireset.com/anthropic' },
+  { provider: 'antigravity', site: 'whenaireset', url: 'https://whenaireset.com/google' },
 ];
 
-const STATUS = /(?:https?:\/\/)?(?:www\.)?(?:x|twitter)\.com\/([A-Za-z0-9_]{1,15})\/status(?:es)?\/(\d{15,20})/g;
-const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'" };
+/** 同一家 12 小时内的算同一次（宣布和“已完成”常隔几个小时；连着几天重置时，两次至少隔 20 多个小时）。 */
+const SAME = 12 * 3600e3;
 
-/** 帖子编号。 */
-export const statusId = (url) => String(url).match(/status(?:es)?\/(\d{15,20})/)?.[1] ?? null;
-
-/**
- * 网页变成纯文字，每个 X 帖子链接的位置换成 ⟦编号⟧，方便取它附近的文字。
- * 脚本里的内容也留着：不少追踪站把数据放在页面的 JSON 里。
- */
-export function pageText(html) {
-  let s = String(html);
-  s = s.replace(/<style[\s\S]*?<\/style>/gi, ' ');
-  s = s.replace(/<a\b[^>]*?href=["'][^"']*?(?:x|twitter)\.com\/[A-Za-z0-9_]+\/status(?:es)?\/(\d{15,20})[^"']*["'][^>]*>/gi, ' ⟦$1⟧ ');
-  s = s.replace(STATUS, ' ⟦$2⟧ ');
-  s = s.replace(/<[^>]+>/g, ' ');
-  s = s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, k) => {
-    if (ENTITIES[k]) return ENTITIES[k];
-    const n = k[0] !== '#' ? NaN : k[1] === 'x' || k[1] === 'X' ? parseInt(k.slice(2), 16) : Number(k.slice(1));
-    return Number.isInteger(n) && n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m;
-  });
-  s = s.replace(/\\u([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(parseInt(h, 16)));
-  s = s.replace(/\\[nrt]/g, ' ');
-  return s.replace(/\s+/g, ' ');
-}
-
-/** 文字里某个编号附近的片段（前 before 个字、后 after 个字）。只取第一次出现的位置。 */
-export function snippet(text, id, before = 450, after = 250) {
-  const at = text.indexOf(`⟦${id}⟧`);
-  if (at < 0) return null;
-  const start = Math.max(0, at - before);
-  const end = Math.min(text.length, at + id.length + 2 + after);
-  return text.slice(start, end).replace(/⟦(\d+)⟧/g, (m, x) => (x === id ? '【这条帖子】' : '[另一条帖子]')).trim();
-}
-
-/**
- * 从各追踪站的页面里挑出要判断的帖子：
- *   - 数据里没有、以前也没判断过（known 里没有）；
- *   - 发帖时间在 now 往前 lookbackDays 天之内，且不在未来。
- * pages: [{ name, html }]。返回按时间排好的 [{ id, url, handle, time, sources, snippets }]。
- */
-export function findCandidates(pages, known, now, lookbackDays = 21) {
-  const found = new Map();
-  for (const { name, html } of pages) {
-    const text = pageText(html);
-    for (const m of String(html).matchAll(STATUS)) {
-      const [, handle, id] = m;
-      if (known.has(id)) continue;
-      const time = snowflakeTime(`https://x.com/${handle}/status/${id}`);
-      if (!(time <= now && time >= now - lookbackDays * 86400000)) continue;
-      if (!found.has(id)) found.set(id, { id, url: `https://x.com/${handle}/status/${id}`, handle, time, sources: [], snippets: [] });
-      const c = found.get(id);
-      if (c.sources.includes(name)) continue;
-      c.sources.push(name);
-      const sn = snippet(text, id);
-      if (sn && c.snippets.length < 3) c.snippets.push(`（${name}）${sn}`);
-    }
+/** costgoat：页面里带着 JSON，type 是 reset / banked / limit-change。 */
+export function parseCostgoat(html) {
+  const byId = new Map();
+  for (const [text] of String(html).matchAll(/\{"id":"[^"]+","brand":"[^"]+","date":"[^"]+","type":"[^"]+"[^{}]*\}/g)) {
+    const o = JSON.parse(text);
+    byId.set(o.id, {
+      type: { reset: 'reset', banked: 'voucher' }[o.type] ?? 'other',
+      time: Date.parse(o.date),
+      source: o.source,
+      plans: o.plans ?? [],
+      summary: o.summary ?? '',
+      until: o.expires ?? null,
+    });
   }
-  return [...found.values()].sort((a, b) => a.time - b.time);
+  return [...byId.values()];
+}
+
+/** whenaireset：每条记录是一个 <article>，标着 REGULAR / BANKED / POLICY。 */
+export function parseWhenaireset(html) {
+  return String(html).split('<article').slice(1).map((part) => {
+    const s = part.split('</article>')[0];
+    const label = s.match(/>(REGULAR|BANKED|POLICY)<\/span>/)?.[1];
+    return {
+      type: { REGULAR: 'reset', BANKED: 'voucher' }[label] ?? 'other',
+      time: Date.parse(s.match(/data-absolute="([^"]+)"/)?.[1]),
+      source: s.match(/<a href="(https:\/\/[^"]+)"[^>]*data-track-kind="event"/)?.[1] ?? null,
+      summary: (s.match(/<p[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? '').replace(/\s+/g, ' '),
+    };
+  }).filter((r) => Number.isFinite(r.time));
+}
+
+export const PARSERS = { costgoat: parseCostgoat, whenaireset: parseWhenaireset };
+
+const REASONS = [
+  [/end[- ]of[- ](the[- ])?year/i, '年底'],
+  [/new year|starting the year/i, '新年'],
+  [/christmas|santa/i, '圣诞节'],
+  [/thanksgiving/i, '感恩节'],
+  [/holiday/i, '节日'],
+  [/anniversary|birthday/i, '周年'],
+  [/apolog|outage|incident|\bbugs?\b|billing error/i, '出了故障，补偿'],
+  [/million/i, '用户数达到新里程碑'],
+  [/launch|release/i, '新模型或新功能上线'],
+];
+const reasonOf = (text) => REASONS.find(([re]) => re.test(text))?.[1] ?? '见原帖';
+
+/**
+ * 找出还没收录的重置。
+ * records：[{ provider, site, type, time, source, … }]；existing：已有记录（带 time）；ignore：不收的原帖链接。
+ * 收录规则（用 2025-09 到 2027-01 的全部历史核对过）：
+ *   - costgoat 标成重置或补发的都收；
+ *   - 只有 whenaireset 有时，只收直接重置。它单独标的 BANKED 多半是补充说明，不收。
+ */
+export function findNew(records, existing, ignore, since, now) {
+  const fresh = records
+    .filter((r) => r.type !== 'other' && r.time >= since && r.time <= now && !ignore.has(r.source))
+    .filter((r) => !existing.some((e) => e.provider === r.provider && Math.abs(e.time - r.time) <= SAME))
+    .sort((a, b) => a.time - b.time);
+
+  const groups = [];
+  for (const r of fresh) {
+    const g = groups.find((x) => x[0].provider === r.provider && r.time - x[0].time <= SAME);
+    if (g) g.push(r);
+    else groups.push([r]);
+  }
+
+  return groups.flatMap((g) => {
+    const cg = g.find((r) => r.site === 'costgoat');
+    const wr = g.find((r) => r.site === 'whenaireset');
+    if (!cg && wr.type !== 'reset') return [];
+    // 优先用 X 原帖；两家都有时用 whenaireset 的，它记的多是“已完成”那条，时间更准
+    const main = [wr, cg].find((r) => /\/status\/\d+/.test(r?.source)) ?? [wr, cg].find((r) => r?.source);
+    if (!main) return [];
+    const kind = (cg ?? wr).type;
+    const plans = cg?.plans ?? [];
+    const event = {
+      provider: main.provider,
+      kind,
+      scope: plans.length ? plans.join('、') : '没有特别说明，按所有人算',
+      reason: reasonOf((cg ?? wr).summary),
+      source: main.source,
+      confidence: cg && wr ? 'confirmed' : 'reported',
+    };
+    if (!/\/status\/\d+/.test(main.source)) event.at = new Date(main.time).toISOString();
+    if (plans.length && !plans.includes('Pro')) event.partial = true;
+    if (kind === 'voucher' && Number.isFinite(Date.parse(cg?.until))) event.until = cg.until;
+    return [event];
+  });
 }
